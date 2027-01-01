@@ -20,16 +20,25 @@ type rec polynomial =
 
 //// Values //////////////////////////////////////////////////////////////////
 
-val rec power : ∀v b p, ∀o, sized64⟨o⟩ ⇒ ops⟨v,b,p⟩ ⇒ v ⇒ v = fun k o x {
-  case k { 0u64 → o.num 1f32 | k + 1u64 → if k.int =? 0u64 { x } else { o.mul x (power k o x) } } }
-// The value with the operations [o]: numbers on the processor, or the text of a program for the card.
-val rec value : ∀v b p, ops⟨v,b,p⟩ ⇒ polynomial ⇒ v ⇒ v ⇒ v ⇒ v = fun o e x y z {
+// A value and its derivative. Each intermediate result is computed once: otherwise, the text of the program would double at each product.
+type dual⟨v⟩ = { f : v ; d : v }
+type numbers⟨v⟩ = { num : finite ⇒ v ; add : v ⇒ v ⇒ v ; sub : v ⇒ v ⇒ v ; mul : v ⇒ v ⇒ v }
+type sharing⟨v,q⟩ = v ⇒ (v ⇒ q) ⇒ q
+val product : ∀v q, numbers⟨v⟩ ⇒ sharing⟨v,q⟩ ⇒ dual⟨v⟩ ⇒ dual⟨v⟩ ⇒ (dual⟨v⟩ ⇒ q) ⇒ q = fun o share a b k {
+  share (o.mul a.f b.f) (fun f { share (o.add (o.mul a.d b.f) (o.mul a.f b.d)) (fun d { k { f = f, d = d } }) }) }
+val rec power : ∀v q, ∀o, sized64⟨o⟩ ⇒ numbers⟨v⟩ ⇒ sharing⟨v,q⟩ ⇒ dual⟨v⟩ ⇒ (dual⟨v⟩ ⇒ q) ⇒ q = fun n o share a k {
+  case n {
+    0u64     → k { f = o.num 1f32, d = o.num 0f32 }
+    n + 1u64 → if n.int =? 0u64 { k a } else { power n o share a (fun b { product o share a b k }) } } }
+val rec value : ∀v q, numbers⟨v⟩ ⇒ sharing⟨v,q⟩ ⇒ polynomial ⇒ dual⟨v⟩ ⇒ dual⟨v⟩ ⇒ dual⟨v⟩ ⇒ (dual⟨v⟩ ⇒ q) ⇒ q = fun o share e x y z k {
+  let v, q such that k : dual⟨v⟩ ⇒ q;
+  let both = fun l r f { value o share l x y z (fun a { value o share r x y z (fun b { f a b }) }) };
   case e {
-    X → x | Y → y | Z → z | Number[c] → o.num c
-    Sum[r]     → o.add (value o r.left x y z) (value o r.right x y z)
-    Minus[r]   → o.sub (value o r.left x y z) (value o r.right x y z)
-    Product[r] → o.mul (value o r.left x y z) (value o r.right x y z)
-    Power[r]   → power (sized r.exponent) o (value o r.base x y z) } }
+    X → k x | Y → k y | Z → k z | Number[c] → k { f = o.num c, d = o.num 0f32 }
+    Sum[r]     → both r.left r.right (fun (a:dual⟨v⟩) (b:dual⟨v⟩) { k { f = o.add a.f b.f, d = o.add a.d b.d } })
+    Minus[r]   → both r.left r.right (fun (a:dual⟨v⟩) (b:dual⟨v⟩) { k { f = o.sub a.f b.f, d = o.sub a.d b.d } })
+    Product[r] → both r.left r.right (fun a b { product o share a b k })
+    Power[r]   → value o share r.base x y z (fun a { power (sized r.exponent) o share a k }) } }
 
 //// Reading /////////////////////////////////////////////////////////////////
 

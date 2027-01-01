@@ -12,7 +12,7 @@ that it uses.
 ```
 # Comments stay where they are.
 let a = 0.5;
-let q(x, y, z) = x^2 + y^2 - z^2;
+let q(x, y, z) = x^2 + y^2 - z^2;       # the definitions are used by what follows
 surface s = q(x, y, z) - a { color = (0.9, 0.6, 0.2); back = (0.3, 0.6, 0.9); bound = x^2 + y^2 + z^2 - 9; legend = "one sheet" };
 curve c = y on s { color = (1, 1, 1); width = 1.5 };
 point p = (1, 0, 0.5) { legend = "A" };
@@ -42,18 +42,20 @@ the texts one after the other.
 
 ## The roots
 
-The algorithm is the one of CamlSurf (`solve.glsl`), to be compared with the article of the author: on an interval of the ray, the cubic of
-Hermite is made from the values and the derivatives at both ends. If it agrees with the function at its critical points and at some other
-points, its signs give the roots; otherwise the interval is cut at the worst point. Today `surf/surface.pml` only walks in 64 steps, and misses
-the double roots.
+Done in `surf/roots.pml`: the algorithm of CamlSurf (`solve.glsl`), to be compared with the article of the author. The derivative is not written: the
+value of a polynomial is computed with its derivative, and each intermediate result once.
 
-- The derivative is not written: `value` in `surf/polynomial.pml` works with any operations, so also with pairs of a value and its derivative.
-- The shaders of PML need loops with several variables, always with a bound on the number of steps.
+## The time
+
+`time` is a variable of the scene, given to the shaders for each picture. In the interface: pause, back to 0, faster, slower.
+
+**The example to reach** is the one of Dandelin: the two spheres that touch the cone and the plane, the conic as a curve on the plane and on the cone,
+and the picture of the proof that it is a conic (the two distances along the cone), while the plane turns with `time`.
 
 ## The order
 
-1. The roots, with functions such as `sin` and `sqrt`.
+1. ~~The roots~~, then functions such as `sin` and `sqrt`.
 2. The picture drawn by the graphics card.
 3. The declarations with the proof of the expressions, files, several surfaces, colors.
 4. The interface: the list of the objects, and a panel for the one that is chosen.
-5. Points, axes, legends; curves on surfaces; transparency; `time`.
+5. Curves on surfaces, transparency and `time`, then points, axes and legends: Dandelin.

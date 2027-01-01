@@ -19,8 +19,11 @@ pml -c surf/main.pml -o pmlsurf && ./pmlsurf
 - `surf/surface.pml`: the surface, as a shader in PML. The type of the shaders refuses a loop without end or an infinite constant.
 - `surf/main.pml`: the document, the messages, and the interface.
 
-**Next**: the picture is computed by the processor, 0.4 s for 380 x 390 points. The same shader must go to the graphics card. Then files,
-several surfaces, curves, colors, and the rest of CamlSurf.
+- `surf/roots.pml`: the first zero of a function on a ray, with the algorithm of CamlSurf (cubic of Hermite, cut at the worst point).
+- `tests/card.sh`: the same surfaces drawn by the processor and by the card.
+
+**Next**: see [DESIGN.md](DESIGN.md). The picture is still computed by the processor: coarse while the surface turns, then fine. A surface that
+the function only touches, such as `(x^2 + y^2 + z^2 - 1)^2`, is not seen.
 
 - `master`: what is reviewed.
 - `latest`: everything. It needs the branch `latest` of PML.

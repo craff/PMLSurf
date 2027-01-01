@@ -20,8 +20,9 @@ include surf.polynomial
 include surf.surface
 
 // The last correct polynomial is shown while another one is being written.
-type document = { text : str ; polynomial : polynomial ; error : bool ; view : view⟨float32⟩ }
-type message = [ Write of str ; Turn of { right : uint64 ; down : uint64 } ; Nearer ; Farther ]
+// The picture is coarser while the surface is moving.
+type document = { text : str ; polynomial : polynomial ; error : bool ; view : view⟨float32⟩ ; moving : bool }
+type message = [ Write of str ; Turn of { right : uint64 ; down : uint64 } ; Stop ; Nearer ; Farther ]
 
 type vector = { x : float32 ; y : float32 ; z : float32 }
 val dot : vector ⇒ vector ⇒ float32 = fun u v { u.x *ᶠ₃₂ v.x +ᶠ₃₂ u.y *ᶠ₃₂ v.y +ᶠ₃₂ u.z *ᶠ₃₂ v.z }
@@ -40,19 +41,26 @@ val turn : view⟨float32⟩ ⇒ uint64 ⇒ uint64 ⇒ view⟨float32⟩ = fun v
 val resize : view⟨float32⟩ ⇒ float32 ⇒ view⟨float32⟩ = fun v k { { (v : view⟨float32⟩) with far = v.far *ᶠ₃₂ k } }
 val write : str ⇒ document ⇒ document = fun s d {
   case parse_all s {
-    Wrong[_] → { text = s, polynomial = d.polynomial, error = true, view = d.view }
-    Read[r]  → { text = s, polynomial = r.value, error = false, view = d.view } } }
-val seen_from : document ⇒ view⟨float32⟩ ⇒ document = fun d v { { text = d.text, polynomial = d.polynomial, error = d.error, view = v } }
+    Wrong[_] → { text = s, polynomial = d.polynomial, error = true, view = d.view, moving = false }
+    Read[r]  → { text = s, polynomial = r.value, error = false, view = d.view, moving = false } } }
+val seen_from : document ⇒ bool ⇒ view⟨float32⟩ ⇒ document = fun d moving v {
+  { text = d.text, polynomial = d.polynomial, error = d.error, view = v, moving = moving } }
 val step : message ⇒ document ⇒ document = fun m d {
-  case m { Write[s] → write s d | Turn[r] → seen_from d (turn d.view r.right r.down) | Nearer → seen_from d (resize d.view 0.8f32) | Farther → seen_from d (resize d.view 1.25f32) } }
+  case m {
+    Write[s] → write s d
+    Turn[r]  → seen_from d true (turn d.view r.right r.down)
+    Stop     → seen_from d false d.view
+    Nearer   → seen_from d false (resize d.view 0.8f32)
+    Farther  → seen_from d false (resize d.view 1.25f32) } }
 
 val front : view⟨float32⟩ = { a1 = 1f32, a2 = 0f32, a3 = 0f32, b1 = 0f32, b2 = 1f32, b3 = 0f32, c1 = 0f32, c2 = 0f32, c3 = 1f32, far = 2f32 }
 val first : str = "x^2 + y^2 - z^2 - 0.5"
 val first_document : {} ⇒ document = fun _ {
-  write first { text = first, polynomial = Number[1f32], error = false, view = turn (turn front 60u64 0u64) 0u64 45u64 } }
+  write first { text = first, polynomial = Number[1f32], error = false, moving = false, view = turn (turn front 60u64 0u64) 0u64 45u64 } }
 
 val write_message : str ⇒ message = fun s { Write[s] }
 val turn_message : uint64 ⇒ uint64 ⇒ message = fun x y { Turn[{ right = x, down = y }] }
+val stop : message = Stop
 val nearer : control⟨held,message⟩ = button "+" Nearer
 val farther : control⟨held,message⟩ = button "–" Farther
 val scene_of : document ⇒ scene⟨message⟩ = fun d { { shape = surface d.polynomial, layout = view_layout, values = d.view, click = None } :: [] }
@@ -61,7 +69,7 @@ val main : {} =
     let program : app⟨document,message⟩ =
       { start = first_document {}, step = step
       , view = fun d {
-          margin 10u64 (above (draggable turn_message (canvas 240u64 240u64 (scene_of d)))
+          margin 10u64 (above (draggable turn_message stop (canvas (if d.moving { 4u64 } else { 1u64 }) 240u64 240u64 (scene_of d)))
             (beside (field 30u64 d.text write_message) (beside (label (if d.error { "?" } else { "= 0" })) (beside nearer farther)))) } };
     run_app program "PMLSurf" 400u64 450u64 fail
   } with e { print_str (error_name e); print "\n" }
