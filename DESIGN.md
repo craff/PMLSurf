@@ -13,12 +13,16 @@ that it uses.
 # Comments stay where they are.
 let a = 0.5;
 let q(x, y, z) = x^2 + y^2 - z^2;       # the definitions are used by what follows
-surface s = q(x, y, z) - a { color = (0.9, 0.6, 0.2); back = (0.3, 0.6, 0.9); bound = x^2 + y^2 + z^2 - 9; legend = "one sheet" };
-curve c = y on s { color = (1, 1, 1); width = 1.5 };
-point p = (1, 0, 0.5) { legend = "A" };
-axes { length = 2; legend = ("x", "y", "z") };
-view { turn = (0.3, 0.2, 0); far = 100 };
+surface s = q(x, y, z) - a,
+  color = (0.9, 0.6, 0.2), back = (0.3, 0.6, 0.9), bound = x^2 + y^2 + z^2 - 9, legend = "one sheet";
+curve c = y, on = s, color = (1, 1, 1), width = 1.5;
+point p = (1, 0, 0.5), legend = "A";
+axes a = 2, legend = ("x", "y", "z");
+view v = (0.3, 0.2, 0), far = 100;
 ```
+
+The first proposition had braces around the properties. Without them, all the declarations have the same form: a word, and one expression where `,` and `=`
+are two more operations. So there is one reader, one writer and one proof.
 
 The expressions are the ones of CamlSurf, with `time`. What is not written has a default value.
 
@@ -37,8 +41,12 @@ type declaration = ∃t m, { text : t∈str ; meaning : m∈meaning | parse t �
 
 Then no state of the program can show something that is not in the file, for any order of the actions: this is the type of `step`.
 
-What is to prove: `parse (print m) ≡ Some[m]`, first for the expressions and the numbers, and then for each declaration; and that the file is
-the texts one after the other.
+**Proved** (`surf/expression.pml`, `surf/words.pml`, `surf/declaration.pml`): the type `declaration`, and `text_law`, which is
+`meaning_of (text_for m) ≡ Understood[m]` for every meaning that can be written. It has two parts:
+- an expression that is written with as few parentheses as possible is read again as the same one (`write_law`);
+- the text of some tokens gives the same tokens (`spell_law`).
+
+A number keeps its text, so nothing is said about the reading of the floats. What is to do: the file is the texts one after the other.
 
 ## The roots
 
