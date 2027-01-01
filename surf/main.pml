@@ -67,7 +67,7 @@ val scene_of : document ⇒ scene⟨message⟩ = fun d { { shape = surface d.pol
 val main : {} =
   try fail {
     let program : app⟨document,message⟩ =
-      { start = first_document {}, step = step
+      { start = first_document {}, step = step, finished = fun _ { false }
       , view = fun d {
           margin 10u64 (above (draggable turn_message stop (canvas (if d.moving { 4u64 } else { 1u64 }) 240u64 240u64 (scene_of d)))
             (beside (field 30u64 d.text write_message) (beside (label (if d.error { "?" } else { "= 0" })) (beside nearer farther)))) } };
