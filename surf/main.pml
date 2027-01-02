@@ -28,6 +28,7 @@ include lib.edit
 include lib.editor
 include lib.menu
 include lib.split
+include lib.trackball
 include lib.file_dialog
 include lib.app
 include surf.expression
@@ -38,28 +39,21 @@ include surf.declaration
 include surf.file
 include surf.paint
 include surf.change
+include lib.vector32
 
-type vector = { x : float32 ; y : float32 ; z : float32 }
-val dot : vector ⇒ vector ⇒ float32 = fun u v { u.x *ᶠ₃₂ v.x +ᶠ₃₂ u.y *ᶠ₃₂ v.y +ᶠ₃₂ u.z *ᶠ₃₂ v.z }
-// u + k v
-val plus : vector ⇒ float32 ⇒ vector ⇒ vector = fun u k v { { x = u.x +ᶠ₃₂ k *ᶠ₃₂ v.x, y = u.y +ᶠ₃₂ k *ᶠ₃₂ v.y, z = u.z +ᶠ₃₂ k *ᶠ₃₂ v.z } }
-val unit : vector ⇒ vector = fun u { let k = 1f32 /ᶠ₃₂ f32_sqrt (dot u u); { x = k *ᶠ₃₂ u.x, y = k *ᶠ₃₂ u.y, z = k *ᶠ₃₂ u.z } }
-val cross : vector ⇒ vector ⇒ vector = fun u v {
-  { x = u.y *ᶠ₃₂ v.z -ᶠ₃₂ u.z *ᶠ₃₂ v.y, y = u.z *ᶠ₃₂ v.x -ᶠ₃₂ u.x *ᶠ₃₂ v.z, z = u.x *ᶠ₃₂ v.y -ᶠ₃₂ u.y *ᶠ₃₂ v.x } }
-// The object follows the mouse: a small turn, and the three directions are made orthogonal again.
-val turn : view⟨float32⟩ ⇒ uint64 ⇒ uint64 ⇒ view⟨float32⟩ = fun v right down {
-  let a = { x = v.a1, y = v.a2, z = v.a3 }; let b = { x = v.b1, y = v.b2, z = v.b3 }; let c = { x = v.c1, y = v.c2, z = v.c3 };
-  let pixels = fun n { 0.01f32 *ᶠ₃₂ f32_of_i64 (i64_of_u64 n) };
-  let c = unit (plus (plus c (0f32 -ᶠ₃₂ pixels right) a) (pixels down) b); let a = unit (plus a (0f32 -ᶠ₃₂ dot a c) c); let b = cross c a;
+// The directions of the view after a rotation.
+val turn : view⟨float32⟩ ⇒ rotation ⇒ view⟨float32⟩ = fun v r {
+  let f = turned r { right = xyz v.a1 v.a2 v.a3, up = xyz v.b1 v.b2 v.b3, near = xyz v.c1 v.c2 v.c3 }; let a = f.right; let b = f.up; let c = f.near;
   { a1 = a.x, a2 = a.y, a3 = a.z, b1 = b.x, b2 = b.y, b3 = b.z, c1 = c.x, c2 = c.y, c3 = c.z, far = v.far, wide = v.wide, tall = v.tall } }
-
+// The front of the ball goes to the right and up.
+val small_turn : float32 ⇒ float32 ⇒ rotation = fun x y { let eye = xyz 0f32 0f32 1f32; rotation_between eye (unit32 (xyz x y 1f32)) }
 
 // What is being asked to the user, or to the system.
 type work = [ No_work ; Choose_read ; Choose_write ; Overwrite ; Leaving ; Gone ; Reading of str ; Writing of str ]
 // The scene is always the one of the texts. The time goes from 0 to 2π, and starts again.
 type state = { items : document ; scene : scene_state ; chosen : uint64 ; view : view⟨float32⟩ ; time : float64 ; paused : bool ; speed : float64 ; smooth : bool ; saved : bool ; page : uint64
              ; browser : browser ; work : work ; report : str }
-type message = [ Write of str ; Choose of uint64 ; Turn of { right : uint64 ; down : uint64 } ; Stop ; Nearer ; Farther ; Tick of uint64 ; Go of uint64 ; Pause
+type message = [ Write of str ; Choose of uint64 ; Turn of rotation ; Stop ; Nearer ; Farther ; Tick of uint64 ; Go of uint64 ; Pause
                ; Slower ; Faster ; Color of percents ; Thick of uint64 ; Open ; Save ; Browse of browse ; Was_read of str ; Was_written ; Failed ; Answer of bool ; Smooth ; Leave ; Stay ; Quit ; Page of uint64 ; Write_all of str ]
 
 //// Declarations ////////////////////////////////////////////////////////////
@@ -108,7 +102,7 @@ val close step : message ⇒ state ⇒ state = fun m s {
     Color[c]  → with_items s (color_item s.items s.chosen c) false
     Thick[n]  → with_items s (size_item s.items s.chosen n) false
     Choose[i] → { items = s.items, scene = s.scene, chosen = i, view = s.view, time = s.time, paused = s.paused, speed = s.speed, smooth = s.smooth, saved = s.saved, page = s.page, browser = s.browser, work = s.work, report = s.report }
-    Turn[r]   → with_view s (turn s.view r.right r.down)
+    Turn[r]   → with_view s (turn s.view r)
     Stop      → s
     Nearer    → with_view s (resize s.view 0.8f32)
     Farther   → with_view s (resize s.view 1.25f32)
@@ -158,7 +152,7 @@ val is_choosing : state ⇒ bool = fun s { case s.work { Choose_read → true | 
 //// The window //////////////////////////////////////////////////////////////
 
 // The texts of the scene are written over the picture.
-val on_screen : view⟨float32⟩ ⇒ box ⇒ vector ⇒ place = fun v b p {
+val on_screen : view⟨float32⟩ ⇒ box ⇒ vector32 ⇒ place = fun v b p {
   let eye = eye_distance *ᶠ₃₂ v.far; let away = (eye -ᶠ₃₂ (v.c1 *ᶠ₃₂ p.x +ᶠ₃₂ v.c2 *ᶠ₃₂ p.y +ᶠ₃₂ v.c3 *ᶠ₃₂ p.z)) /ᶠ₃₂ eye;
   let x = (v.a1 *ᶠ₃₂ p.x +ᶠ₃₂ v.a2 *ᶠ₃₂ p.y +ᶠ₃₂ v.a3 *ᶠ₃₂ p.z) /ᶠ₃₂ (away *ᶠ₃₂ v.far *ᶠ₃₂ v.wide); let y = (v.b1 *ᶠ₃₂ p.x +ᶠ₃₂ v.b2 *ᶠ₃₂ p.y +ᶠ₃₂ v.b3 *ᶠ₃₂ p.z) /ᶠ₃₂ (away *ᶠ₃₂ v.far);
   let at : float32 ⇒ uint64 ⇒ uint64 = fun x n { f32_to_u64 ((clamp (0.5f32 *ᶠ₃₂ (x +ᶠ₃₂ 1f32))) *ᶠ₃₂ f32_of_u64 n) };
@@ -172,7 +166,7 @@ val labelled : ∀s m, (theme ⇒ box ⇒ box ⇒ list⟨drawing⟩) ⇒ control
 
 val view_for : state ⇒ uint64 ⇒ uint64 ⇒ view⟨float32⟩ = fun s w h {
   { (s.view : view⟨float32⟩) with wide = if h =? 0u64 { 1f32 } else { f32_of_u64 w /ᶠ₃₂ f32_of_u64 h }, tall = if h =? 0u64 { 1f32 } else { f32_of_u64 h } } }
-val turn_message : uint64 ⇒ uint64 ⇒ message = fun x y { Turn[{ right = x, down = y }] }
+val turn_message : rotation ⇒ message = fun r { Turn[r] }
 val stop : message = Stop
 val write_message : str ⇒ message = fun s { Write[s] }
 val choose_message : uint64 ⇒ message = fun n { Choose[n] }
@@ -183,7 +177,7 @@ val mistakes_of : state ⇒ str = fun s {
 // The parts of the window: the type of each one says what it remembers.
 val picture_part : state ⇒ control⟨both⟨grip,{}⟩,message⟩ = fun s {
   labelled (fun t (b:box) clip { draw_labels t (view_for s b.width b.height) s.time b clip s.scene.labels })
-    (draggable turn_message stop (canvas_for { grain = 4u64, smooth = s.smooth } 300u64 240u64 (fun w h { objects_of (view_for s w h) s.time s.scene.figures }))) }
+    (trackball turn_message stop (canvas_for { grain = 4u64, smooth = s.smooth } 300u64 240u64 (fun w h { objects_of (view_for s w h) s.time s.scene.figures }))) }
 type three_buttons = both⟨held,both⟨held,held⟩⟩
 val three_of : control⟨held,message⟩ ⇒ control⟨held,message⟩ ⇒ control⟨held,message⟩ ⇒ control⟨three_buttons,message⟩ = fun a b c { beside a (beside b c) }
 type time_state = both⟨three_buttons,both⟨gripped,three_buttons⟩⟩
@@ -234,7 +228,7 @@ val window_of : state ⇒ control⟨window_state,message⟩ = fun s {
 val program_of : str ⇒ str ⇒ app⟨state,message⟩ = fun name text {
   let d = open_text (to_chars text);
   let front : view⟨float32⟩ = { a1 = 1f32, a2 = 0f32, a3 = 0f32, b1 = 0f32, b2 = 1f32, b3 = 0f32, c1 = 0f32, c2 = 0f32, c3 = 1f32, far = 2f32, wide = 1f32, tall = 480f32 };
-  { start = { items = d, scene = scene_from empty_scene d, chosen = 0u64, view = turn (turn front 40u64 0u64) 0u64 30u64, time = 0f64, paused = false, speed = 1f64
+  { start = { items = d, scene = scene_from empty_scene d, chosen = 0u64, view = turn (turn front (small_turn 0.2f32 0f32)) (small_turn 0f32 -0.15f32), time = 0f64, paused = false, speed = 1f64
             , smooth = true, saved = true, page = 0u64, browser = browser_at name, work = No_work, report = "" }
   , step = step, ending = { finished = is_gone, asked = close_messages }, clock = { running = fun s { not s.paused }, tick = fun n { Tick[n] :: [] } }, effects = { wanted = is_wanted, perform = perform }
   , view = window_of } }
