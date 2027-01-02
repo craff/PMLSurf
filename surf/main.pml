@@ -209,11 +209,11 @@ val color_part : state ⇒ control⟨color_state,message⟩ = fun s {
     case nth_item s.items s.chosen { Other[_] → { red = 0u64, green = 0u64, blue = 0u64 } | Good[d] → color_of_declaration s.scene.definitions s.time d };
   beside (color_slider c.red (fun k { { red = k, green = c.green, blue = c.blue } }))
     (beside (color_slider c.green (fun k { { red = c.red, green = k, blue = c.blue } })) (color_slider c.blue (fun k { { red = c.red, green = c.green, blue = k } }))) }
-// The size is 0 for what has none.
+// The size, or the opacity of a surface. It is 0 for what has none.
 val thick_message : uint64 ⇒ message = fun n { Thick[n] }
 val size_slider : state ⇒ control⟨gripped,message⟩ = fun s {
   let n : uint64 = case nth_item s.items s.chosen { Other[_] → 0u64 | Good[d] → size_of_declaration s.scene.definitions s.time d };
-  slider 30u64 n thick_message }
+  let most = case nth_item s.items s.chosen { Other[_] → 30u64 | Good[d] → greatest_size d.meaning.kind }; slider most n thick_message }
 type file_state = both⟨held,both⟨held,both⟨color_state,gripped⟩⟩⟩
 val file_part : state ⇒ control⟨file_state,message⟩ = fun s { beside (small_button "Open" Open) (beside (small_button "Write" Save) (beside (color_part s) (size_slider s))) }
 type scene_part = split_state⟨both⟨grip,{}⟩,both⟨time_state,both⟨file_state,text_state⟩⟩⟩

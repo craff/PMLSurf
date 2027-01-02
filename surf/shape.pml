@@ -30,6 +30,17 @@ val rec shape_of : term ⇒ given ⇒ shaped = fun t g {
       // a function of x is not for the card yet
       Apply[_] → Not_shape | Time → Not_shape | Camera[_] → Not_shape | Constant[_] → Not_shape | Argument[_] → Not_shape } } }
 
+val largest_of : uint64 ⇒ uint64 ⇒ uint64 = fun a b { if a ≤ b { b } else { a } }
+// The greatest number of zeros on a line.
+val rec degree_of : shape ⇒ uint64 = fun e {
+  case e {
+    X → 1u64 | Y → 1u64 | Z → 1u64 | Given[_] → 0u64
+    Sum[r]        → largest_of (degree_of r.left) (degree_of r.right)
+    Difference[r] → largest_of (degree_of r.left) (degree_of r.right)
+    Product[r]    → degree_of r.left + degree_of r.right
+    Quotient[r]   → degree_of r.left + degree_of r.right
+    Raised[r]     → degree_of r.base * r.exponent } }
+
 //// Values //////////////////////////////////////////////////////////////////
 
 // A value and its derivative. Each intermediate result is computed once: otherwise, the text of the program would double at each product.

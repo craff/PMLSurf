@@ -49,18 +49,22 @@ val changed : declaration ⇒ meaning ⇒ declaration = fun d m {
   if is_silent p { if can_write m { written_after p m {} {} } else { d } } else { d } }
 val colored_as : declaration ⇒ chars ⇒ uint64 ⇒ uint64 ⇒ uint64 ⇒ declaration = fun d n r g b {
   changed d { kind = d.meaning.kind, body = set_property d.meaning.body n (color_expression r g b) } }
-// The size of a point or of a segment, and the width of a curve, in pixels: the other declarations have none.
+// The size of a point or of a segment, and the width of a curve, in pixels, or the opacity of a surface, in hundredths: the other declarations
+// have none of them.
 val size_name : chars ⇒ option⟨str⟩ = fun k {
-  if is_str k "curve" { Some["width"] } else { if is_str k "point" || is_str k "segment" { Some["size"] } else { None } } }
+  if is_str k "curve" { Some["width"] } else { if is_str k "point" || is_str k "segment" { Some["size"] } else { if is_str k "surface" { Some["opacity"] } else { None } } } }
 val sized_as : declaration ⇒ uint64 ⇒ declaration = fun d n {
   case size_name d.meaning.kind { None → d | Some[s] →
-    changed d { kind = d.meaning.kind, body = set_property d.meaning.body (to_chars s) Number[to_chars (decimal n)] } } }
+    changed d { kind = d.meaning.kind, body = set_property d.meaning.body (to_chars s) (if is_str d.meaning.kind "surface" { hundredths n } else { Number[to_chars (decimal n)] }) } } }
+// The greatest value of its slider.
+val greatest_size : chars ⇒ uint64 = fun k { if is_str k "surface" { 100u64 } else { 30u64 } }
 val size_of_declaration : list⟨definition⟩ ⇒ float64 ⇒ declaration ⇒ uint64 = fun l time d {
-  let usual = if is_str d.meaning.kind "curve" { 3u64 } else { if is_str d.meaning.kind "point" { 10u64 } else { 4u64 } };
+  let usual = if is_str d.meaning.kind "curve" { 3u64 } else { if is_str d.meaning.kind "point" { 10u64 } else { if is_str d.meaning.kind "surface" { 100u64 } else { 4u64 } } };
   case size_name d.meaning.kind { None → 0u64 | Some[s] → case declared_of d.meaning.body { Bad[_] → usual | Fine[r] →
     case property_named r.properties s { None → usual | Some[e] →
       case one_term l e { Bad[_] → usual | Fine[t] →
-        let x = value_at (at_time time) t +ᶠ 0.5f64; if 0f64 ≤ᶠ x { if x ≤ᶠ 1000f64 { f64_to_u64 x } else { 1000u64 } } else { 0u64 } } } } } }
+        let x = value_at (at_time time) t *ᶠ (if is_str d.meaning.kind "surface" { 100f64 } else { 1f64 }) +ᶠ 0.5f64;
+        if 0f64 ≤ᶠ x { if x ≤ᶠ 1000f64 { f64_to_u64 x } else { 1000u64 } } else { 0u64 } } } } } }
 // Only the surfaces, the curves, the points and the segments have a color.
 val has_color : chars ⇒ bool = fun k { is_str k "surface" || is_str k "curve" || is_str k "point" || is_str k "segment" }
 

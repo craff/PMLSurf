@@ -37,13 +37,14 @@ val rec lines_of : list⟨curve⟩ ⇒ given ⇒ some_lines = fun l g {
 
 type picture_of = { painted : painted ; given : list⟨term⟩ }
 val painted_of : figure ⇒ option⟨picture_of⟩ = fun f {
-  let g = give_color f.back (give_color f.color { terms = [], count = 0u64 });
+  let g = give (case f.opacity { None → Constant[1f64] | Some[t] → t }) (give_color f.back (give_color f.color { terms = [], count = 0u64 }));
+  let opacity : option⟨uint64⟩ = case f.opacity { None → None | Some[_] → Some[6u64] };
   case shape_of f.function g { Not_shape → None | Shaped[r] →
     case shapes_of f.bounds r.given { Some_wrong → None | Shapes[b] →
       case lines_of f.curves b.given { Wrong_line → None | Lines[c] →
-        Some[{ painted = { shape = r.shape, bounds = b.shapes, lines = c.lines, color = 0u64, back = 3u64 }, given = rev_app c.given.terms [] }] } } } }
+        Some[{ painted = { shape = r.shape, bounds = b.shapes, lines = c.lines, color = 0u64, back = 3u64, opacity = opacity }, given = rev_app c.given.terms [] }] } } } }
 val object_with : ∀m, ∀n∈nat, room 0u64 n ⇒ uint64 ⇒ painted ⇒ row⟨n,float32⟩ ⇒ object⟨m⟩ = fun n h size e u {
-  let layout : layout⟨row⟨n⟩⟩ = row_layout n {} size; let shape : shader⟨row⟨n⟩⟩ = surface e; { shape = shape, layout = layout, values = u, click = None } }
+  let layout : layout⟨row⟨n⟩⟩ = row_layout n {} size; let shape : shader⟨row⟨n⟩⟩ = surface e; { shape = shape, layout = layout, values = u, clear = case e.opacity { None → 0u64 | Some[_] → degree_of e.shape }, click = None } }
 // Half of the height that is seen at the distance 1 from the eye, divided by half of the number of lines, is the size of a pixel there.
 val moment_of : view⟨float32⟩ ⇒ float64 ⇒ moment = fun v time {
   let pixel = 2f32 /ᶠ₃₂ (eye_distance *ᶠ₃₂ v.tall); let k : float32 ⇒ float64 = fun c { f32_to_f64 (0f32 -ᶠ₃₂ pixel *ᶠ₃₂ c) };

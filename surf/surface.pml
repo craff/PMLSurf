@@ -1,6 +1,7 @@
 // A surface where a function is zero, seen from an eye, and cut by a sphere of radius 3.
 include lib.bool
 include lib.nat
+include lib.option
 include lib.list
 include lib.uint64
 include lib.uint64_proofs
@@ -23,8 +24,9 @@ val view_from : ∀v, (uint64 ⇒ v) ⇒ view⟨v⟩ = fun f {
 // A curve on the surface: where another function is zero too. The colors are the numbers of their red part among the given ones, and then
 // green and blue follow. The width is in pixels.
 type line = { shape : shape ; color : uint64 ; width : uint64 }
-// The surface is only seen where all the functions of [bounds] are not positive. [back] is the color of the other side.
-type painted = { shape : shape ; bounds : list⟨shape⟩ ; lines : list⟨line⟩ ; color : uint64 ; back : uint64 }
+// The surface is only seen where all the functions of [bounds] are not positive. [back] is the color of the other side, and
+// [opacity] the number of the opacity among the given ones, if it is transparent.
+type painted = { shape : shape ; bounds : list⟨shape⟩ ; lines : list⟨line⟩ ; color : uint64 ; back : uint64 ; opacity : option⟨uint64⟩ }
 
 type point3⟨v⟩ = { x : v ; y : v ; z : v }
 val inner : ∀v b p, ops⟨v,b,p⟩ ⇒ point3⟨v⟩ ⇒ point3⟨v⟩ ⇒ v = fun o s t { o.add (o.add (o.mul s.x t.x) (o.mul s.y t.y)) (o.mul s.z t.z) }
@@ -40,11 +42,11 @@ val rec all_negative : ∀v b p, ops⟨v,b,p⟩ ⇒ (uint64 ⇒ v) ⇒ list⟨sh
   let v, b, p such that o : ops⟨v,b,p⟩; let fixed : v ⇒ dual⟨v⟩ = fun a { { f = a, d = o.num 0f32 } };
   case l { [] → k c | e :: l →
     value o given o.share e (fixed s.x) (fixed s.y) (fixed s.z) (fun (r:dual⟨v⟩) { all_negative o given l s (o.both c (o.leq r.f (o.num 0f32))) k }) } }
-// The color of the surface, or the one of the last curve that goes near the point. [n] is the normal, of length 1.
+// The color of the surface, or the one of the last curve that goes near the point: then the number that [k] receives is 1, and otherwise [solid]. [n] is the normal, of length 1.
 // [pixel] is half of the size of a pixel at the point.
-val rec line_color : ∀v b p, ops⟨v,b,p⟩ ⇒ (uint64 ⇒ v) ⇒ v ⇒ list⟨line⟩ ⇒ point3⟨v⟩ ⇒ point3⟨v⟩ ⇒ point3⟨v⟩ ⇒ (point3⟨v⟩ ⇒ p) ⇒ p = fun o given pixel l s n c k {
+val rec line_color : ∀v b p, ops⟨v,b,p⟩ ⇒ (uint64 ⇒ v) ⇒ v ⇒ list⟨line⟩ ⇒ point3⟨v⟩ ⇒ point3⟨v⟩ ⇒ point3⟨v⟩ ⇒ v ⇒ (point3⟨v⟩ ⇒ v ⇒ p) ⇒ p = fun o given pixel l s n c solid k {
   let v, b, p such that o : ops⟨v,b,p⟩; let zero = o.num 0f32;
-  case l { [] → k c | r :: l →
+  case l { [] → k c solid | r :: l →
     slopes o given o.share r.shape s (fun (f:v) (g:point3⟨v⟩) {
       o.share (inner o g n) (fun m {
         // the slope along the surface gives the distance to the curve
@@ -52,8 +54,8 @@ val rec line_color : ∀v b p, ops⟨v,b,p⟩ ⇒ (uint64 ⇒ v) ⇒ v ⇒ list�
           let w = o.mul (given r.width) pixel;
           o.share (o.choose (o.leq (o.mul f f) (o.mul (o.mul w w) q)) (o.num 1f32) zero) (fun near {
             let near = o.leq (o.num 0.5f32) near; let pick = fun i a { o.choose near (given (r.color + i)) a };
-            o.share (pick 0u64 c.x) (fun x { o.share (pick 1u64 c.y) (fun y { o.share (pick 2u64 c.z) (fun z {
-              line_color o given pixel l s n { x = x, y = y, z = z } k }) }) }) }) }) }) }) } }
+            o.share (pick 0u64 c.x) (fun x { o.share (pick 1u64 c.y) (fun y { o.share (pick 2u64 c.z) (fun z { o.share (o.choose near (o.num 1f32) solid) (fun solid {
+              line_color o given pixel l s n { x = x, y = y, z = z } solid k }) }) }) }) }) }) }) }) } }
 
 // The first point of the surface that is seen, among the [n] first ones of the ray.
 val rec first_seen : ∀v b p, nat ⇒ ops⟨v,b,p⟩ ⇒ smooth⟨v⟩ ⇒ (v ⇒ (b ⇒ p) ⇒ p) ⇒ v ⇒ v ⇒ (b ⇒ v ⇒ p) ⇒ p = fun n o f good near far k {
@@ -98,8 +100,10 @@ val paint_at : ∀v b p, painted ⇒ ops⟨v,b,p⟩ ⇒ (uint64 ⇒ v) ⇒ view�
   o.share (o.div (o.sub eye (inner o s front)) (o.mul (n eye_distance) u.tall)) (fun pixel {
   let color = fun i { o.choose (o.leq zero side) (given (e.color + i)) (given (e.back + i)) };
   share_point o.share { x = color 0u64, y = color 1u64, z = color 2u64 } (fun (c:point3⟨v⟩) {
-  line_color o given pixel e.lines s m c (fun (c:point3⟨v⟩) {
-  o.place seen (o.add (n 0.5f32) (o.mul t (n 0.1f32))) (o.rgb (o.mul bright c.x) (o.mul bright c.y) (o.mul bright c.z)) }) }) }) }) }) }) }) }) }) }) }
+  line_color o given pixel e.lines s m c zero (fun (c:point3⟨v⟩) (solid:v) {
+  // the curves are never transparent
+  let clear = fun p { case e.opacity { None → p | Some[i] → o.clear (o.choose (o.leq (n 0.5f32) solid) (n 1f32) (given i)) p } };
+  clear (o.place seen (o.add (n 0.5f32) (o.mul t (n 0.1f32))) (o.rgb (o.mul bright c.x) (o.mul bright c.y) (o.mul bright c.z))) }) }) }) }) }) }) }) }) }) }) }
 
 val tries_for : list⟨shape⟩ ⇒ nat = fun l { case l { [] → 0 | _ :: _ → 2 } }
 
@@ -120,5 +124,8 @@ val surface : painted ⇒ ∀v b p, ops⟨v,b,p⟩ ⇒ list⟨v⟩ ⇒ v ⇒ v �
   let inside = o.leq (n 0.0001f32) d;
   o.share (o.sqrt (o.choose inside d (n 1f32))) (fun w {
   o.share (o.div (o.sub (o.sub zero h) w) a) (fun enter { o.share (o.div (n -0.95f32) near) (fun first {
-  first_seen (tries_for e.bounds) o f good (o.choose (o.leq enter first) first enter) (o.div (o.sub w h) a) (fun (hit:b) (t:v) {
-  share_point o.share (along_ray o u r x y t) (fun (s:point3⟨v⟩) { paint_at e o given u s (o.both inside hit) t }) }) }) }) }) }) }) }) }) }) }) }) }) }
+  // the search begins in front of the eye, in the sphere, and behind what is already seen
+  let largest = fun a b { o.choose (o.leq a b) b a };
+  o.share (largest enter (largest first (o.add (o.mul (o.sub o.behind (n 0.5f32)) (n 10f32)) (n 0.003f32)))) (fun start { o.share (o.div (o.sub w h) a) (fun stop {
+  first_seen (tries_for e.bounds) o f good start stop (fun (hit:b) (t:v) {
+  share_point o.share (along_ray o u r x y t) (fun (s:point3⟨v⟩) { paint_at e o given u s (o.both inside (o.both (o.leq start stop) hit)) t }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }

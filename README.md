@@ -23,6 +23,8 @@ curve c = z, on = s, width = 3.5;
 point p = (sqrt(0.5), 0, 0), legend = "P";
 ```
 
+A surface with `opacity = 0.5` is transparent. Its curves are not.
+
 The text and the meaning of a declaration always correspond: this is its type (`surf/declaration.pml`). What the program writes is read again as the
 same meaning (`text_law`), and a file that is opened and written again does not change (`file_law`).
 
