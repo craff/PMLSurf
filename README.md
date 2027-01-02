@@ -8,7 +8,7 @@ It is also the first program of the graphical toolkit of PML, which is in the li
 [C_INTERFACE.md](https://github.com/craff/pml/blob/latest/C_INTERFACE.md).
 
 **What works**: a scene is written in a small language, and shown in a window with its time. It has surfaces, curves on a surface, points, segments and
-axes, with definitions and `time`. The declarations are in a list, and the one that is chosen is changed in a field. Its color has three sliders, and the scene can be read and written.
+axes, with definitions and `time`. The declarations are in a list, and the one that is chosen is changed in a field: its color and its size have sliders. Another page has the whole text, with colors. The scene can be read and written.
 The view is the one of an eye, with an angle of 45 degrees. The sizes of the points, of the segments and of the curves are in pixels: they do not depend on the distance. The card draws the picture, with OpenGL.
 
 ```

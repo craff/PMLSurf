@@ -23,6 +23,10 @@ include lib.control
 include lib.scroll
 include lib.field
 include lib.dialog
+include lib.edit
+include lib.editor
+include lib.menu
+include lib.split
 include lib.file_dialog
 include lib.app
 include surf.expression
@@ -52,10 +56,10 @@ val turn : view⟨float32⟩ ⇒ uint64 ⇒ uint64 ⇒ view⟨float32⟩ = fun v
 // What is being asked to the user, or to the system.
 type work = [ No_work ; Choose_read ; Choose_write ; Overwrite ; Leaving ; Gone ; Reading of str ; Writing of str ]
 // The scene is always the one of the texts. The time goes from 0 to 2π, and starts again.
-type state = { items : document ; scene : scene_state ; chosen : uint64 ; view : view⟨float32⟩ ; time : float64 ; paused : bool ; speed : float64 ; smooth : bool ; saved : bool
+type state = { items : document ; scene : scene_state ; chosen : uint64 ; view : view⟨float32⟩ ; time : float64 ; paused : bool ; speed : float64 ; smooth : bool ; saved : bool ; page : uint64
              ; browser : browser ; work : work ; report : str }
 type message = [ Write of str ; Choose of uint64 ; Turn of { right : uint64 ; down : uint64 } ; Stop ; Nearer ; Farther ; Tick of uint64 ; Go of uint64 ; Pause
-               ; Slower ; Faster ; Color of percents ; Thick of uint64 ; Open ; Save ; Browse of browse ; Was_read of str ; Was_written ; Failed ; Answer of bool ; Smooth ; Leave ; Stay ; Quit ]
+               ; Slower ; Faster ; Color of percents ; Thick of uint64 ; Open ; Save ; Browse of browse ; Was_read of str ; Was_written ; Failed ; Answer of bool ; Smooth ; Leave ; Stay ; Quit ; Page of uint64 ; Write_all of str ]
 
 //// Declarations ////////////////////////////////////////////////////////////
 
@@ -83,16 +87,16 @@ val rec size_item : document ⇒ uint64 ⇒ uint64 ⇒ document = fun d i n {
 //// What each message does //////////////////////////////////////////////////
 
 val with_view : state ⇒ view⟨float32⟩ ⇒ state = fun s v {
-  { items = s.items, scene = s.scene, chosen = s.chosen, view = v, time = s.time, paused = s.paused, speed = s.speed, smooth = s.smooth, saved = s.saved, browser = s.browser, work = s.work, report = s.report } }
+  { items = s.items, scene = s.scene, chosen = s.chosen, view = v, time = s.time, paused = s.paused, speed = s.speed, smooth = s.smooth, saved = s.saved, page = s.page, browser = s.browser, work = s.work, report = s.report } }
 val with_time : state ⇒ float64 ⇒ bool ⇒ float64 ⇒ state = fun s t paused speed {
-  { items = s.items, scene = s.scene, chosen = s.chosen, view = s.view, time = t, paused = paused, speed = speed, smooth = s.smooth, saved = s.saved, browser = s.browser, work = s.work, report = s.report } }
+  { items = s.items, scene = s.scene, chosen = s.chosen, view = s.view, time = t, paused = paused, speed = speed, smooth = s.smooth, saved = s.saved, page = s.page, browser = s.browser, work = s.work, report = s.report } }
 val resize : view⟨float32⟩ ⇒ float32 ⇒ view⟨float32⟩ = fun v k { { (v : view⟨float32⟩) with far = v.far *ᶠ₃₂ k } }
 val in_turn : float64 ⇒ float64 = fun x { if x <ᶠ 6.283185307179586f64 { x } else { x -ᶠ 6.283185307179586f64 } }
 // The texts are changed, and they are in a file only if [saved].
 val with_items : state ⇒ document ⇒ bool ⇒ state = fun s d saved {
-  { items = d, scene = scene_from empty_scene d, chosen = s.chosen, view = s.view, time = s.time, paused = s.paused, speed = s.speed, smooth = s.smooth, saved = saved, browser = s.browser, work = s.work, report = "" } }
+  { items = d, scene = scene_from empty_scene d, chosen = s.chosen, view = s.view, time = s.time, paused = s.paused, speed = s.speed, smooth = s.smooth, saved = saved, page = s.page, browser = s.browser, work = s.work, report = "" } }
 val with_work : state ⇒ browser ⇒ work ⇒ str ⇒ state = fun s b w r {
-  { items = s.items, scene = s.scene, chosen = s.chosen, view = s.view, time = s.time, paused = s.paused, speed = s.speed, smooth = s.smooth, saved = s.saved, browser = b, work = w, report = r } }
+  { items = s.items, scene = s.scene, chosen = s.chosen, view = s.view, time = s.time, paused = s.paused, speed = s.speed, smooth = s.smooth, saved = s.saved, page = s.page, browser = b, work = w, report = r } }
 // Is there already a file with this name? We only know the names of the directory that is shown.
 val rec is_name : list⟨str⟩ ⇒ str ⇒ bool = fun l n { case l { [] → false | s :: l → str_equal s n || is_name l n } }
 val may_exist : browser ⇒ bool = fun b { is_absolute b.file || is_name b.names b.file }
@@ -102,7 +106,7 @@ val close step : message ⇒ state ⇒ state = fun m s {
     Write[t]  → with_items s (change_item s.items s.chosen t) false
     Color[c]  → with_items s (color_item s.items s.chosen c) false
     Thick[n]  → with_items s (size_item s.items s.chosen n) false
-    Choose[i] → { items = s.items, scene = s.scene, chosen = i, view = s.view, time = s.time, paused = s.paused, speed = s.speed, smooth = s.smooth, saved = s.saved, browser = s.browser, work = s.work, report = s.report }
+    Choose[i] → { items = s.items, scene = s.scene, chosen = i, view = s.view, time = s.time, paused = s.paused, speed = s.speed, smooth = s.smooth, saved = s.saved, page = s.page, browser = s.browser, work = s.work, report = s.report }
     Turn[r]   → with_view s (turn s.view r.right r.down)
     Stop      → s
     Nearer    → with_view s (resize s.view 0.8f32)
@@ -118,7 +122,10 @@ val close step : message ⇒ state ⇒ state = fun m s {
     Was_written → with_work (with_items s s.items true) s.browser No_work "The file is written."
     Failed    → with_work s s.browser No_work "The system refuses this file."
     Smooth    → { items = s.items, scene = s.scene, chosen = s.chosen, view = s.view, time = s.time, paused = s.paused, speed = s.speed
-                , smooth = not s.smooth, saved = s.saved, browser = s.browser, work = s.work, report = s.report }
+                , smooth = not s.smooth, saved = s.saved, page = s.page, browser = s.browser, work = s.work, report = s.report }
+    Write_all[t] → with_items s (open_text (to_chars t)) false
+    Page[n]   → { items = s.items, scene = s.scene, chosen = s.chosen, view = s.view, time = s.time, paused = s.paused, speed = s.speed
+                , smooth = s.smooth, saved = s.saved, page = n, browser = s.browser, work = s.work, report = s.report }
     Leave     → with_work s s.browser Leaving ""
     Stay      → with_work s s.browser No_work ""
     Quit      → with_work s s.browser Gone ""
@@ -183,10 +190,17 @@ val time_part : state ⇒ control⟨time_state,message⟩ = fun s {
   let size = three_of (small_button "+" Nearer) (small_button "–" Farther) (small_button (if s.smooth { "Smooth" } else { "Fast" }) Smooth);
   beside (three_of (small_button (if s.paused { "Play" } else { "Pause" }) Pause) (small_button "Slower" Slower) (small_button "Faster" Faster))
     (beside (slider 628u64 (f64_to_u64 (s.time *ᶠ 100f64)) go_message) size) }
-type text_state = both⟨both⟨rail,{}⟩,both⟨writing,{}⟩⟩
+// Two pages: the declarations, one of which is changed, or the whole text. [file_law] says that this text is the one that the user writes.
+type text_state = both⟨{},both⟨both⟨both⟨both⟨rail,{}⟩,writing⟩,editing⟩,{}⟩⟩
+val page_message : uint64 ⇒ message = fun n { Page[n] }
+val write_all : str ⇒ message = fun t { Write_all[t] }
+val scene_colors : str ⇒ list⟨span⟩ =
+  colors_of { comment = "#", keywords = "let" :: "surface" :: "curve" :: "point" :: "segment" :: "axes" :: "time" :: [] }
+val close one_by_one : state ⇒ control⟨both⟨both⟨rail,{}⟩,writing⟩,message⟩ = fun s {
+  above (scrollable 110u64 (list_box (map line_of_item s.items) s.chosen choose_message)) (field 60u64 (line_of_item (nth_item s.items s.chosen)) write_message) }
+val close whole_text : state ⇒ control⟨editing,message⟩ = fun s { editor 7u64 scene_colors (of_chars (text_of s.items)) write_all }
 val text_part : state ⇒ control⟨text_state,message⟩ = fun s {
-  above (scrollable 110u64 (list_box (map line_of_item s.items) s.chosen choose_message))
-    (above (field 60u64 (line_of_item (nth_item s.items s.chosen)) write_message) (label (mistakes_of s))) }
+  above (tab_bar ("Declarations" :: "Text" :: []) s.page page_message) (above (either (s.page =? 0u64) (one_by_one s) (whole_text s)) (label (mistakes_of s))) }
 // The color of the declaration that is chosen.
 type color_state = both⟨gripped,both⟨gripped,gripped⟩⟩
 val color_slider : uint64 ⇒ (uint64 ⇒ percents) ⇒ control⟨gripped,message⟩ = fun n f { slider 100u64 n (fun k { Color[f k] }) }
@@ -202,11 +216,11 @@ val size_slider : state ⇒ control⟨gripped,message⟩ = fun s {
   slider 30u64 n thick_message }
 type file_state = both⟨held,both⟨held,both⟨color_state,gripped⟩⟩⟩
 val file_part : state ⇒ control⟨file_state,message⟩ = fun s { beside (small_button "Open" Open) (beside (small_button "Write" Save) (beside (color_part s) (size_slider s))) }
-type scene_part = both⟨both⟨grip,{}⟩,both⟨time_state,both⟨file_state,text_state⟩⟩⟩
+type scene_part = split_state⟨both⟨grip,{}⟩,both⟨time_state,both⟨file_state,text_state⟩⟩⟩
 type window_state = both⟨both⟨scene_part,browser_state⟩,asked⟩
 // These two are closed for the same reason as [step].
 val close scene_window : state ⇒ control⟨scene_part,message⟩ = fun s {
-  margin 10u64 (above (picture_part s) (above (time_part s) (above (file_part s) (text_part s)))) }
+  margin 10u64 (split_above (picture_part s) (above (time_part s) (above (file_part s) (text_part s)))) }
 val browse_message : browse ⇒ message = fun b { Browse[b] }
 val close overwrite : control⟨asked,message⟩ =
   question "This file exists. Do you want to replace it?" { yes = "Replace", on_yes = Answer[true], no = "Cancel", on_no = Answer[false] }
@@ -220,7 +234,7 @@ val program_of : str ⇒ str ⇒ app⟨state,message⟩ = fun name text {
   let d = open_text (to_chars text);
   let front : view⟨float32⟩ = { a1 = 1f32, a2 = 0f32, a3 = 0f32, b1 = 0f32, b2 = 1f32, b3 = 0f32, c1 = 0f32, c2 = 0f32, c3 = 1f32, far = 2f32, wide = 1f32, tall = 480f32 };
   { start = { items = d, scene = scene_from empty_scene d, chosen = 0u64, view = turn (turn front 40u64 0u64) 0u64 30u64, time = 0f64, paused = false, speed = 1f64
-            , smooth = true, saved = true, browser = browser_at name, work = No_work, report = "" }
+            , smooth = true, saved = true, page = 0u64, browser = browser_at name, work = No_work, report = "" }
   , step = step, ending = { finished = is_gone, asked = close_messages }, clock = { running = fun s { not s.paused }, tick = fun n { Tick[n] :: [] } }, effects = { wanted = is_wanted, perform = perform }
   , view = window_of } }
 
