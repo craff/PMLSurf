@@ -68,3 +68,10 @@ val rec value : ∀v b p q, ops⟨v,b,p⟩ ⇒ (uint64 ⇒ v) ⇒ sharing⟨v,q�
       Product[r]    → both r.left r.right (fun a b { product o share a b k })
       Quotient[r]   → both r.left r.right (fun a b { quotient o share a b k })
       Raised[r]     → value o given share r.base x y z (fun a { power (sized r.exponent) o share a k }) } }
+val rec has_quotient : shape ⇒ bool = fun e {
+  case e {
+    X → false | Y → false | Z → false | Given[_] → false | Quotient[_] → true | Raised[r] → has_quotient r.base
+    Sum[r] → has_quotient r.left || has_quotient r.right | Difference[r] → has_quotient r.left || has_quotient r.right
+    Product[r] → has_quotient r.left || has_quotient r.right } }
+// A polynomial of degree 1 or 2: a plane, a sphere, a cone… Its zeros on a line have a formula.
+val is_quadric : shape ⇒ bool = fun e { degree_of e ≤ 2u64 && not (has_quotient e) }

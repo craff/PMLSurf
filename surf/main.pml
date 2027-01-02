@@ -31,6 +31,9 @@ include lib.split
 include lib.trackball
 include lib.file_dialog
 include lib.app
+include lib.arguments
+include lib.text
+include lib.float_string
 include surf.expression
 include surf.term
 include surf.surface
@@ -225,19 +228,40 @@ val asked_of : state ⇒ control⟨asked,message⟩ = fun s { case s.work { Leav
 val window_of : state ⇒ control⟨window_state,message⟩ = fun s {
   with_dialog (is_asking s) (asked_of s) (with_dialog (is_choosing s) (file_dialog (case s.work { Choose_read → "Open" | _ → "Write" }) s.browser browse_message) (scene_window s)) }
 
-val program_of : str ⇒ str ⇒ app⟨state,message⟩ = fun name text {
+val first_text : str = "let a = 0.5 + 0.3 * sin(time);\nsurface s = x^2 + y^2 - z^2 - a;\ncurve c = z, on = s;\naxes l = 1.5;\n"
+//// The command line ////////////////////////////////////////////////////////
+
+type wishes = { file : str ; width : uint64 ; height : uint64 ; time : float64 ; paused : bool ; speed : float64 ; smooth : bool }
+val first_wishes : wishes = { file = "", width = 760u64, height = 800u64, time = 0f64, paused = false, speed = 1f64, smooth = true }
+val pixels : (uint64 ⇒ wishes ⇒ wishes) ⇒ str ⇒ wishes ⇒ option⟨wishes⟩ = fun f t w {
+  let n = read_number 10u64 t 0u64; if 200u64 ≤ n && n ≤ 10000u64 { Some[f n w] } else { None } }
+val number : (float64 ⇒ wishes ⇒ wishes) ⇒ str ⇒ wishes ⇒ option⟨wishes⟩ = fun f t w { case f64_of_string t { None → None | Some[x] → Some[f x w] } }
+val choices : list⟨choice_of⟨wishes⟩⟩ =
+  { name = "width", wanted = "a number of pixels", help = "the width of the window, from 200", act = pixels (fun n w { { (w : wishes) with width = n } }) }
+  :: { name = "height", wanted = "a number of pixels", help = "the height of the window, from 200", act = pixels (fun n w { { (w : wishes) with height = n } }) }
+  :: { name = "time", wanted = "a number", help = "the time at the beginning, from 0 to 6.28", act = number (fun x w { { (w : wishes) with time = x } }) }
+  :: { name = "speed", wanted = "a number", help = "the speed of the time, 1 if it is not given", act = number (fun x w { { (w : wishes) with speed = x } }) }
+  :: { name = "pause", wanted = "", help = "the time does not start", act = fun _ w { Some[{ (w : wishes) with paused = true }] } }
+  :: { name = "fast", wanted = "", help = "one point for each pixel, without smooth edges", act = fun _ w { Some[{ (w : wishes) with smooth = false }] } } :: []
+val help_line : str = "pmlsurf [options] [scene.surf]"
+
+val program_of : wishes ⇒ str ⇒ str ⇒ app⟨state,message⟩ = fun w name text {
   let d = open_text (to_chars text);
   let front : view⟨float32⟩ = { a1 = 1f32, a2 = 0f32, a3 = 0f32, b1 = 0f32, b2 = 1f32, b3 = 0f32, c1 = 0f32, c2 = 0f32, c3 = 1f32, far = 2f32, wide = 1f32, tall = 480f32 };
-  { start = { items = d, scene = scene_of d, chosen = 0u64, view = turn (turn front (small_turn 0.2f32 0f32)) (small_turn 0f32 -0.15f32), time = 0f64, paused = false, speed = 1f64
-            , smooth = true, saved = true, page = 0u64, browser = browser_at name, work = No_work, report = "" }
+  { start = { items = d, scene = scene_of d, chosen = 0u64, view = turn (turn front (small_turn 0.2f32 0f32)) (small_turn 0f32 -0.15f32), time = w.time, paused = w.paused, speed = w.speed
+            , smooth = w.smooth, saved = true, page = 0u64, browser = browser_at name, work = No_work, report = "" }
   , step = step, ending = { finished = is_gone, asked = close_messages }, clock = { running = fun s { not s.paused }, tick = fun n { Tick[n] :: [] } }, effects = { wanted = is_wanted, perform = perform }
   , view = window_of } }
 
-val first_text : str = "let a = 0.5 + 0.3 * sin(time);\nsurface s = x^2 + y^2 - z^2 - a;\ncurve c = z, on = s;\naxes l = 1.5;\n"
-// The file is the value of the variable SCENE.
-val main : {} =
+val start_with : wishes ⇒ꜝ {} = fun w {
   try fail {
-    let name : str = case variable "SCENE" { None → "" | Some[n] → n };
-    let text : str = if length name =? 0u64 { first_text } else { read_file name fail };
-    run_app (program_of (if length name =? 0u64 { "scene.surf" } else { name }) text) "PMLSurf" 760u64 800u64 fail
-  } with e { print_str (error_name e); print "\n" }
+    let text : str = if length w.file =? 0u64 { first_text } else { read_file w.file fail };
+    run_app (program_of w (if length w.file =? 0u64 { "scene.surf" } else { w.file }) text) "PMLSurf" w.width w.height fail
+  } with e { print_str (if length w.file =? 0u64 { "" } else { concat (w.file :: ": " :: []) }); print_str (error_name e); print "\n" } }
+// The scene is the argument, or the value of the variable SCENE.
+val main : {} =
+  let w : wishes = case variable "SCENE" { None → first_wishes | Some[n] → { (first_wishes : wishes) with file = n } };
+  case read_options choices (fun f w { { (w : wishes) with file = f } }) (arguments {}) w {
+    Help       → print_str (help_text help_line choices)
+    Mistake[m] → print_str m; print "\n"; print_str help_line; print "\n"
+    Chosen[w]  → start_with w }

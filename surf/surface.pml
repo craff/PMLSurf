@@ -72,6 +72,21 @@ val rec first_seen : ∀v b p, nat ⇒ ops⟨v,b,p⟩ ⇒ smooth⟨v⟩ ⇒ (v �
               o.share (o.choose first (o.num 1f32) (o.choose (o.both (o.leq s (o.num 0.5f32)) hit2) (o.num 1f32) (o.num 0f32))) (fun h {
                 o.share (o.choose first t u) (fun t { k (o.leq (o.num 0.5f32) h) t }) }) }) }) }) }) } }) }
 
+// The same for a polynomial of degree 2 at most, which 3 values determine: a t² + b t + c. Both zeros are computed without a difference of near numbers.
+// When there is no zero, or only one, the other result is not a number between [near] and [far].
+val seen_quadric : ∀v b p, ops⟨v,b,p⟩ ⇒ smooth⟨v⟩ ⇒ (v ⇒ (b ⇒ p) ⇒ p) ⇒ v ⇒ v ⇒ (b ⇒ v ⇒ p) ⇒ p = fun o f good near far k {
+  let v, b, p such that o : ops⟨v,b,p⟩; let zero = o.num 0f32; let half = o.num 0.5f32; let nothing = o.num 1000000f32;
+  f o.share zero (fun (c:v) (_:v) { f o.share (o.num 1f32) (fun (g:v) (_:v) { f o.share (o.num -1f32) (fun (h:v) (_:v) {
+  o.share (o.sub (o.mul half (o.add g h)) c) (fun a { o.share (o.mul half (o.sub g h)) (fun m {
+  o.share (o.sub (o.mul m m) (o.mul (o.num 4f32) (o.mul a c))) (fun d {
+  let real = o.leq zero d;
+  o.share (o.sqrt (o.choose real d zero)) (fun w {
+  o.share (o.mul (o.num -0.5f32) (o.add m (o.choose (o.leq zero m) w (o.sub zero w)))) (fun q {
+  let in_range : v ⇒ (v ⇒ p) ⇒ p = fun t next {
+    good t (fun (c:b) { o.share (o.choose (o.both (o.both real (o.both (o.leq near t) (o.leq t far))) c) t nothing) next }) };
+  o.share (o.div q a) (fun t { o.share (o.div c q) (fun u {
+  in_range t (fun t { in_range u (fun u { o.share (o.choose (o.leq t u) t u) (fun t { k (o.leq t far) t }) }) }) }) }) }) }) }) }) }) }) }) }) }
+
 // The height that is seen is 45 degrees: the eye is at this distance, for a height of 2.
 val eye_distance : finite = 2.4142135f32
 // How [point] moves when [t] increases: [x] and [y] are the point of the picture, and [near] is 1 divided by the distance of the eye.
@@ -127,5 +142,6 @@ val surface : painted ⇒ ∀v b p, ops⟨v,b,p⟩ ⇒ list⟨v⟩ ⇒ v ⇒ v �
   // the search begins in front of the eye, in the sphere, and behind what is already seen
   let largest = fun a b { o.choose (o.leq a b) b a };
   o.share (largest enter (largest first (o.add (o.mul (o.sub o.behind (n 0.5f32)) (n 10f32)) (n 0.003f32)))) (fun start { o.share (o.div (o.sub w h) a) (fun stop {
-  first_seen (tries_for e.bounds) o f good start stop (fun (hit:b) (t:v) {
+  let search = if is_quadric e.shape { seen_quadric o f good start stop } else { first_seen (tries_for e.bounds) o f good start stop };
+  search (fun (hit:b) (t:v) {
   share_point o.share (along_ray o u r x y t) (fun (s:point3⟨v⟩) { paint_at e o given u s (o.both inside (o.both (o.leq start stop) hit)) t }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }
