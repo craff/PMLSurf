@@ -1,10 +1,19 @@
-# A cubic surface that cuts a cone along two curves.
-let p0 = 0 - z - 1;
+# A cubic surface that cuts a cone along two curves: F8 shows the next step.
+let p0 = z - 1;
 let a = 0.27; let b = 0.002; let c = 0.0001;
 let p1 = p0 + a * (x + 0.8);
 let p2 = p0 - a * (x + 0.8);
-let p3 = x - 2 * z - 1.5;
-let cubic = (p1 * p2 + b) * p3 - c;
+let p3 = x + 2 * z - 1.5;
+let q = p1 * p2 + b;
+let cubic = q * p3 - c;
 surface cone = x^2 + y^2 - z^2;
-curve cc = cubic, on = cone, color = (0, 0, 0);
-surface cubic1 = cubic, bound = x^2 + y^2 - 6, color = (0.2, 0.2, 0.9), opacity = 0.35;
+# A plane, and then three ones.
+curve c0 = p0, on = cone, color = (1, 0, 0), until = 2;
+curve c1 = p1, on = cone, color = (0, 0.7, 0), from = 2, until = 4;
+curve c2 = p2, on = cone, color = (0, 0.7, 0), from = 2, until = 4;
+curve c3 = p3, on = cone, color = (0, 0.7, 0), from = 2, until = 6;
+# Near two of them, a quadric.
+curve cq = q, on = cone, color = (0, 0, 1), from = 4, until = 6;
+# Near all of them, a cubic.
+curve cc = cubic, on = cone, color = (0, 0, 0), from = 6;
+surface cubic1 = cubic, bound = x^2 + y^2 - 6, color = (0.2, 0.2, 0.9), opacity = 0.35, from = 8;

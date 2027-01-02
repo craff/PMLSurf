@@ -1,9 +1,16 @@
-# A quartic near the 4 faces of a tetrahedron, with two spheres. The unit of the picture is 3.
+# A quartic near the 4 faces of a tetrahedron, with two spheres: F8 shows the next step. The unit of the picture is 3.
 let pi = acos(-1);
 let angle = pi - 109.47122063449069 * pi / 180;
 let cz = cos(angle); let cy = sin(angle);
-let q0(x, y, z) = (z - 1) * (cz * z - cy * y + 1)
-  * (sin(2 * pi / 3) * cy * x - cos(2 * pi / 3) * cy * y + cz * z + 1)
-  * (sin(4 * pi / 3) * cy * x - cos(4 * pi / 3) * cy * y + cz * z + 1);
 let s(r) = (3 * x)^2 + (3 * y)^2 + (3 * z)^2 - r^2;
-surface q = q0(3 * x, 3 * y, 3 * z) + 0.001 * s(7) * s(4), bound = s(8), color = (0.7, 0.7, 0.4);
+let p1 = 3 * z - 1;
+let p2 = 3 * cz * z - 3 * cy * y + 1;
+let p3 = 3 * sin(2 * pi / 3) * cy * x - 3 * cos(2 * pi / 3) * cy * y + 3 * cz * z + 1;
+let p4 = 3 * sin(4 * pi / 3) * cy * x - 3 * cos(4 * pi / 3) * cy * y + 3 * cz * z + 1;
+surface f1 = p1, bound = s(8), until = 2;
+surface f2 = p2, bound = s(8), until = 2;
+surface f3 = p3, bound = s(8), until = 2;
+surface f4 = p4, bound = s(8), until = 2;
+surface s1 = s(7), color = (0.5, 0.5, 0.9), opacity = 0.3, from = 2, until = 3;
+surface s2 = s(4), color = (0.5, 0.5, 0.9), opacity = 0.3, from = 2, until = 3;
+surface q = p1 * p2 * p3 * p4 + 0.001 * s(7) * s(4), bound = s(8), color = (0.7, 0.7, 0.4), from = 3;

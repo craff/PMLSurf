@@ -12,17 +12,17 @@ include surf.expression
 include surf.term
 
 // Where [function] is zero and where no function of [bounds] is positive. A color is three terms. Without an opacity, the figure hides what is
-// behind it.
+// behind it. [hidden]: it is in the scene, but not at this step.
 type color3 = { red : term ; green : term ; blue : term }
 type curve = { function : term ; color : color3 ; width : term }
 // A ball that has all of a figure.
 type ball_around = { x : term ; y : term ; z : term ; radius : term }
-type figure = { name : chars ; function : term ; bounds : list⟨term⟩ ; color : color3 ; back : color3 ; opacity : option⟨term⟩ ; curves : list⟨curve⟩ ; around : option⟨ball_around⟩ }
+type figure = { name : chars ; function : term ; bounds : list⟨term⟩ ; color : color3 ; back : color3 ; opacity : option⟨term⟩ ; curves : list⟨curve⟩ ; around : option⟨ball_around⟩ ; hidden : bool }
 type text_label = { text : chars ; x : term ; y : term ; z : term }
 type mistake = { reason : str ; name : chars }
-// The last definitions and figures are at the beginning.
-type scene_state = { definitions : list⟨definition⟩ ; figures : list⟨figure⟩ ; labels : list⟨text_label⟩ ; mistakes : list⟨mistake⟩ }
-val empty_scene : scene_state = { definitions = [], figures = [], labels = [], mistakes = [] }
+// The last definitions and figures are at the beginning. [steps] is the number of steps of the scene.
+type scene_state = { definitions : list⟨definition⟩ ; figures : list⟨figure⟩ ; labels : list⟨text_label⟩ ; mistakes : list⟨mistake⟩ ; steps : uint64 }
+val empty_scene : scene_state = { definitions = [], figures = [], labels = [], mistakes = [], steps = 1u64 }
 
 //// Terms ///////////////////////////////////////////////////////////////////
 
@@ -40,7 +40,7 @@ val ball_of : point_of_terms ⇒ term ⇒ term = fun p r { let u = from_to p her
 val radius_at : term ⇒ point_of_terms ⇒ term = fun size p {
   let m : uint64 ⇒ term ⇒ term = fun i a { times_of Camera[i] a };
   times_of (times_of Constant[0.5f64] size) (plus_of (plus_of (plus_of Camera[0u64] (m 1u64 p.x)) (m 2u64 p.y)) (m 3u64 p.z)) }
-val plain_figure : chars ⇒ term ⇒ list⟨term⟩ ⇒ color3 ⇒ figure = fun n t b c { { name = n, function = t, bounds = b, color = c, back = c, opacity = None, curves = [], around = None } }
+val plain_figure : chars ⇒ term ⇒ list⟨term⟩ ⇒ color3 ⇒ figure = fun n t b c { { name = n, function = t, bounds = b, color = c, back = c, opacity = None, curves = [], around = None, hidden = false } }
 val dot_figure : chars ⇒ point_of_terms ⇒ term ⇒ color3 ⇒ figure = fun n p size c {
   let r = radius_at size p; { (plain_figure n (ball_of p r) [] c : figure) with around = Some[{ x = p.x, y = p.y, z = p.z, radius = r }] } }
 // A segment from [p] to [q] is a cone, and a ball at each end: it has the same size everywhere on the screen.
@@ -112,13 +112,13 @@ val define : scene_state ⇒ declared ⇒ outcome = fun s d {
   let add : chars ⇒ list⟨chars⟩ ⇒ outcome = fun n a {
     case resolve (names_with s.definitions a) d.value { Bad[b] → Bad[b] | Fine[l] →
       let r : definition = { name = n, arity = count_names a, body = l };
-      Fine[{ definitions = r :: s.definitions, figures = s.figures, labels = s.labels, mistakes = s.mistakes }] } };
+      Fine[{ (s : scene_state) with definitions = r :: s.definitions }] } };
   case d.header {
     Variable[n] → add n []
     Call[c]     → case arguments_of (parts_of c.argument []) { Bad[b] → Bad[b] | Fine[a] → add c.name a }
     _           → bad "a name is expected after let" [] } }
 val with_figures : scene_state ⇒ list⟨figure⟩ ⇒ list⟨text_label⟩ ⇒ scene_state = fun s f l {
-  { definitions = s.definitions, figures = app f s.figures, labels = app l s.labels, mistakes = s.mistakes } }
+  { (s : scene_state) with figures = app f s.figures, labels = app l s.labels } }
 val label_at : chars ⇒ point_of_terms ⇒ list⟨text_label⟩ = fun t p { if no_more t { [] } else { { text = t, x = p.x, y = p.y, z = p.z } :: [] } }
 
 val add_surface : scene_state ⇒ declared ⇒ outcome = fun s d {
@@ -127,7 +127,7 @@ val add_surface : scene_state ⇒ declared ⇒ outcome = fun s d {
     case color_property k l "color" (rgb_of 0.95f64 0.65f64 0.2f64) { Bad[b] → Bad[b] | Fine[c] →
       case color_property k l "back" (rgb_of 0.3f64 0.6f64 0.95f64) { Bad[b] → Bad[b] | Fine[back] →
         case terms_property k l "bound" { Bad[b] → Bad[b] | Fine[g] → case opacity_property k l { Bad[b] → Bad[b] | Fine[opacity] →
-          Fine[with_figures s ({ name = n, function = t, bounds = g, color = c, back = back, opacity = opacity, curves = [], around = None } :: []) []] } } } } } } }
+          Fine[with_figures s ({ name = n, function = t, bounds = g, color = c, back = back, opacity = opacity, curves = [], around = None, hidden = false } :: []) []] } } } } } } }
 val add_point : scene_state ⇒ declared ⇒ outcome = fun s d {
   let k = s.definitions; let l = d.properties;
   case simple_name d.header { Bad[b] → Bad[b] | Fine[n] → case three_terms k d.value { Bad[b] → Bad[b] | Fine[p] →
@@ -152,7 +152,7 @@ val add_axes : scene_state ⇒ declared ⇒ outcome = fun s d {
 // A curve is on the surface that has the name [n].
 val rec put_curve : list⟨figure⟩ ⇒ chars ⇒ curve ⇒ option⟨list⟨figure⟩⟩ = fun l n c {
   case l { [] → None | f :: l →
-    if same_chars f.name n { Some[{ name = f.name, function = f.function, bounds = f.bounds, color = f.color, back = f.back, opacity = f.opacity, curves = c :: f.curves, around = None } :: l] }
+    if same_chars f.name n { Some[{ (f : figure) with curves = c :: f.curves } :: l] }
     else { case put_curve l n c { None → None | Some[m] → Some[f :: m] } } } }
 val add_curve : scene_state ⇒ declared ⇒ outcome = fun s d {
   let k = s.definitions; let l = d.properties;
@@ -160,12 +160,24 @@ val add_curve : scene_state ⇒ declared ⇒ outcome = fun s d {
     case simple_name e { Bad[b] → Bad[b] | Fine[n] → case color_property k l "color" (rgb_of 1f64 1f64 1f64) { Bad[b] → Bad[b] | Fine[c] →
       case number_property k l "width" 3f64 { Bad[b] → Bad[b] | Fine[w] →
         case put_curve s.figures n { function = t, color = c, width = w } { None → bad "no surface is called" n | Some[f] →
-          Fine[{ definitions = s.definitions, figures = f, labels = s.labels, mistakes = s.mistakes }] } } } } } } }
+          Fine[{ (s : scene_state) with figures = f }] } } } } } } }
 
-val declare : scene_state ⇒ chars ⇒ expression ⇒ scene_state = fun s kind e {
+val largest_step : uint64 ⇒ uint64 ⇒ uint64 = fun a b { if a ≤ b { b } else { a } }
+// What a declaration added to [s], which gives [t], is only seen from a step until another one. A surface that is not seen can still have curves.
+val at_step : uint64 ⇒ scene_state ⇒ scene_state ⇒ bool ⇒ list⟨property⟩ ⇒ outcome = fun n s t is_surface l {
+  let whole : term ⇒ uint64 = fun t { let x = value_at (at_time 0f64) t; if 1f64 ≤ᶠ x && x ≤ᶠ 1000f64 { f64_to_u64 x } else { 1u64 } };
+  case number_property s.definitions l "from" 1f64 { Bad[b] → Bad[b] | Fine[from] → case number_property s.definitions l "until" 0f64 { Bad[b] → Bad[b] | Fine[last] →
+    let from = whole from; let ends : bool = case property_named l "until" { None → false | Some[_] → true }; let last = whole last;
+    let steps = largest_step (largest_step t.steps from) (if ends { last + 1u64 } else { 1u64 });
+    if from ≤ n && (not ends || n ≤ last) { Fine[{ (t : scene_state) with steps = steps }] } else {
+      let figures : list⟨figure⟩ = if is_surface { case t.figures { [] → [] | f :: l → { (f : figure) with hidden = true } :: l } } else { s.figures };
+      Fine[{ (t : scene_state) with figures = figures, labels = s.labels, steps = steps }] } } } }
+
+val declare : uint64 ⇒ scene_state ⇒ chars ⇒ expression ⇒ scene_state = fun n s kind e {
   let r : outcome = case declared_of e { Bad[b] → Bad[b] | Fine[d] →
     let f : str ⇒ bool = is_str kind;
-    if f "let" { define s d } else { if f "surface" { add_surface s d } else { if f "curve" { add_curve s d } else { if f "point" { add_point s d } else {
-    if f "segment" { add_segment s d } else { if f "axes" { add_axes s d } else { bad "no object is called" kind } } } } } } };
+    let r : outcome = if f "let" { define s d } else { if f "surface" { add_surface s d } else { if f "curve" { add_curve s d } else { if f "point" { add_point s d } else {
+    if f "segment" { add_segment s d } else { if f "axes" { add_axes s d } else { bad "no object is called" kind } } } } } };
+    case r { Bad[b] → Bad[b] | Fine[t] → at_step n s t (f "surface") d.properties } };
   case r { Fine[s] → s | Bad[b] →
-    { definitions = s.definitions, figures = s.figures, labels = s.labels, mistakes = { reason = b.reason, name = b.name } :: s.mistakes } } }
+    { (s : scene_state) with mistakes = { reason = b.reason, name = b.name } :: s.mistakes } } }

@@ -31,6 +31,9 @@ point p = (sqrt(0.5), 0, 0), legend = "P";
 
 A surface with `opacity = 0.5` is transparent. Its curves are not.
 
+A scene can have several steps: an object with `from = 2, until = 4` is only seen from the step 2 to the step 4. The buttons `<` and `>`, or the keys F7 and F8,
+show the previous step and the next one (`scenes/cone3.surf`, `scenes/quartic-M.surf`).
+
 The text and the meaning of a declaration always correspond: this is its type (`surf/declaration.pml`). What the program writes is read again as the
 same meaning (`text_law`), and a file that is opened and written again does not change (`file_law`).
 
@@ -43,7 +46,7 @@ same meaning (`text_law`), and a file that is opened and written again does not 
 - `tests/scene.pml`: the scenes drawn by the card, in files.
 
 **Next**: see [DESIGN.md](DESIGN.md). A surface that the function only touches, such as `(x^2 + y^2 + z^2 - 1)^2`, is not seen.
-The other scenes of `scenes/` come from CamlSurf. The ones that change by steps (`sleep`, `remove`) only show the last one.
+The other scenes of `scenes/` come from CamlSurf. Where CamlSurf has `sleep` and `remove`, they have steps.
 
 - `master`: what is reviewed.
 - `latest`: everything. It needs the branch `latest` of PML.

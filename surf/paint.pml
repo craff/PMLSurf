@@ -53,9 +53,9 @@ type ready = ∃n, { count : n∈nat ; brush : brush⟨row⟨n⟩⟩ ; given : l
 type gathered = { items : list⟨surface_part⟩ ; given : list⟨term⟩ ; clear : uint64 }
 val rec gather : list⟨figure⟩ ⇒ uint64 ⇒ gathered = fun l first {
   case l { [] → { items = [], given = [], clear = 0u64 } | f :: l →
-    case painted_of f { None → gather l first | Some[p] →
+    if f.hidden { gather l first } else { case painted_of f { None → gather l first | Some[p] →
       let r = gather l (first + length_of p.given); let e = p.painted;
-      { items = { painted = e, first = first } :: r.items, given = app p.given r.given, clear = r.clear + (case e.opacity { None → 0u64 | Some[_] → degree_of e.shape }) } } } }
+      { items = { painted = e, first = first } :: r.items, given = app p.given r.given, clear = r.clear + (case e.opacity { None → 0u64 | Some[_] → degree_of e.shape }) } } } } }
 val ready_with : ∀n∈nat, room 0u64 n ⇒ uint64 ⇒ gathered ⇒ ready = fun n h size g {
   let layout : layout⟨row⟨n⟩⟩ = row_layout n {} size; let shape : shader⟨row⟨n⟩⟩ = surfaces g.items;
   let b : brush⟨row⟨n⟩⟩ = new_brush shape layout g.clear; { count = n, brush = b, given = g.given } }
@@ -71,10 +71,11 @@ val object_of : ∀m, view⟨float32⟩ ⇒ moment ⇒ ready ⇒ option⟨object
 val objects_of : ∀m, view⟨float32⟩ ⇒ float64 ⇒ option⟨ready⟩ ⇒ scene⟨m⟩ = fun v time r {
   case r { None → [] | Some[f] → case object_of v (moment_of v time) f { None → [] | Some[o] → o :: [] } } }
 
-val rec scene_from : scene_state ⇒ document ⇒ scene_state = fun s d {
+// The scene at the step [n], from 1.
+val rec scene_from : uint64 ⇒ scene_state ⇒ document ⇒ scene_state = fun n s d {
   case d { [] → s | i :: d →
-    case i { Good[r] → scene_from (declare s r.meaning.kind r.meaning.body) d | Other[_] → scene_from s d } } }
+    case i { Good[r] → scene_from n (declare n s r.meaning.kind r.meaning.body) d | Other[_] → scene_from n s d } } }
 // What the window shows: the brush of the figures, and the rest of the scene.
-type painted_scene = { definitions : list⟨definition⟩ ; brush : option⟨ready⟩ ; labels : list⟨text_label⟩ ; mistakes : list⟨mistake⟩ }
-val scene_of : document ⇒ painted_scene = fun d {
-  let s = scene_from empty_scene d; { definitions = s.definitions, brush = ready_of s.figures, labels = s.labels, mistakes = s.mistakes } }
+type painted_scene = { definitions : list⟨definition⟩ ; brush : option⟨ready⟩ ; labels : list⟨text_label⟩ ; mistakes : list⟨mistake⟩ ; step : uint64 ; steps : uint64 }
+val scene_of : document ⇒ uint64 ⇒ painted_scene = fun d n {
+  let s = scene_from n empty_scene d; { definitions = s.definitions, brush = ready_of s.figures, labels = s.labels, mistakes = s.mistakes, step = n, steps = s.steps } }

@@ -78,8 +78,11 @@ val property_row : ∀m, option⟨draft⟩ ⇒ list⟨str⟩ ⇒ property ⇒ (e
     case constant_part e { None → text {} | Some[k] → if k ≤ 100u64 { size_row name 100u64 k (fun k { set (hundredths k) }) gone } else { text {} } } } else {
   if str_equal name "size" || str_equal name "width" {
     case constant_part e { None → text {} | Some[k] → if k ≤ 3000u64 { size_row name 60u64 ((k + 25u64) / 50u64) (fun k { set (halves k) }) gone } else { text {} } } } else {
+  if str_equal name "from" || str_equal name "until" {
+    case constant_part e { None → text {} | Some[k] → let k = k / 100u64; if 1u64 ≤ k && k ≤ 20u64 {
+      size_row (concat (name :: " " :: decimal k :: [])) 19u64 (k - 1u64) (fun k { set (whole_expression (k + 1u64)) }) gone } else { text {} } } } else {
   if str_equal name "on" { names_row name surfaces (place_in surfaces (expression_text e) 0u64) (fun i { set Variable[to_chars (nth_name surfaces i)] }) }
-  else { text {} } } } } }
+  else { text {} } } } } } }
 val rec property_rows : ∀m, option⟨draft⟩ ⇒ list⟨str⟩ ⇒ list⟨property⟩ ⇒ (edit ⇒ m) ⇒ list⟨control⟨row_state,m⟩⟩ ⇒ list⟨control⟨row_state,m⟩⟩ = fun o surfaces l send rest {
   case l { [] → rest | p :: l → property_row o surfaces p send :: property_rows o surfaces l send rest } }
 val rec missing : list⟨str⟩ ⇒ list⟨property⟩ ⇒ list⟨str⟩ = fun l m {

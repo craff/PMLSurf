@@ -32,6 +32,7 @@ val set_property : expression ⇒ chars ⇒ expression ⇒ expression = fun e n 
 // A number from 0 to 1, in hundredths.
 val hundredths : uint64 ⇒ expression = fun n {
   Number[to_chars (if 100u64 ≤ n { "1" } else { concat ((if n < 10u64 { "0.0" } else { "0." }) :: decimal n :: []) })] }
+val whole_expression : uint64 ⇒ expression = fun n { Number[to_chars (decimal n)] }
 // A number of halves, for the sizes in pixels.
 val halves : uint64 ⇒ expression = fun n { Number[to_chars (concat (decimal (n / 2u64) :: (if n % 2u64 =? 1u64 { ".5" } else { "" }) :: []))] }
 val color_expression : uint64 ⇒ uint64 ⇒ uint64 ⇒ expression = fun r g b {
@@ -79,13 +80,14 @@ val edited : declaration ⇒ edit ⇒ option⟨declaration⟩ = fun d e {
 
 // What each kind of declaration can have.
 val names_for : chars ⇒ list⟨str⟩ = fun k {
-  if is_str k "surface" { "color" :: "back" :: "opacity" :: "bound" :: [] } else { if is_str k "curve" { "on" :: "color" :: "width" :: [] } else {
-  if is_str k "point" { "color" :: "size" :: "legend" :: [] } else { if is_str k "segment" { "color" :: "size" :: [] } else { [] } } } } }
+  let times = "from" :: "until" :: [];
+  if is_str k "surface" { "color" :: "back" :: "opacity" :: "bound" :: times } else { if is_str k "curve" { "on" :: "color" :: "width" :: times } else {
+  if is_str k "point" { "color" :: "size" :: "legend" :: times } else { if is_str k "segment" { "color" :: "size" :: times } else { [] } } } } }
 // The value of a new property. [surfaces] are the names of the surfaces.
 val first_value : str ⇒ list⟨str⟩ ⇒ expression = fun n surfaces {
   if str_equal n "color" || str_equal n "back" { color_expression 90u64 60u64 20u64 } else { if str_equal n "opacity" { hundredths 50u64 } else {
   if str_equal n "bound" { Variable[to_chars "z"] } else { if str_equal n "legend" { Text[to_chars "text"] } else {
-  if str_equal n "on" { Variable[to_chars (case surfaces { [] → "s" | x :: _ → x })] } else { Number[to_chars "5"] } } } } } }
+  if str_equal n "on" { Variable[to_chars (case surfaces { [] → "s" | x :: _ → x })] } else { if str_equal n "from" || str_equal n "until" { whole_expression 1u64 } else { Number[to_chars "5"] } } } } } } }
 val rec surface_names : document ⇒ list⟨str⟩ = fun l {
   case l { [] → [] | i :: l →
     let rest = surface_names l;
