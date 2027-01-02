@@ -32,6 +32,8 @@ val set_property : expression ⇒ chars ⇒ expression ⇒ expression = fun e n 
 // A number from 0 to 1, in hundredths.
 val hundredths : uint64 ⇒ expression = fun n {
   Number[to_chars (if 100u64 ≤ n { "1" } else { concat ((if n < 10u64 { "0.0" } else { "0." }) :: decimal n :: []) })] }
+// A number of halves, for the sizes in pixels.
+val halves : uint64 ⇒ expression = fun n { Number[to_chars (concat (decimal (n / 2u64) :: (if n % 2u64 =? 1u64 { ".5" } else { "" }) :: []))] }
 val color_expression : uint64 ⇒ uint64 ⇒ uint64 ⇒ expression = fun r g b {
   Several[{ left = Several[{ left = hundredths r, right = hundredths g }], right = hundredths b }] }
 
@@ -47,33 +49,45 @@ val rec before_tokens : word ⇒ chars ⇒ chars ⇒ chars ⇒ chars = fun w las
 val changed : declaration ⇒ meaning ⇒ declaration = fun d m {
   let p = before_tokens Nothing [] [] d.text;
   if is_silent p { if can_write m { written_after p m {} {} } else { d } } else { d } }
-val colored_as : declaration ⇒ chars ⇒ uint64 ⇒ uint64 ⇒ uint64 ⇒ declaration = fun d n r g b {
-  changed d { kind = d.meaning.kind, body = set_property d.meaning.body n (color_expression r g b) } }
-// The size of a point or of a segment, and the width of a curve, in pixels, or the opacity of a surface, in hundredths: the other declarations
-// have none of them.
-val size_name : chars ⇒ option⟨str⟩ = fun k {
-  if is_str k "curve" { Some["width"] } else { if is_str k "point" || is_str k "segment" { Some["size"] } else { if is_str k "surface" { Some["opacity"] } else { None } } } }
-val sized_as : declaration ⇒ uint64 ⇒ declaration = fun d n {
-  case size_name d.meaning.kind { None → d | Some[s] →
-    changed d { kind = d.meaning.kind, body = set_property d.meaning.body (to_chars s) (if is_str d.meaning.kind "surface" { hundredths n } else { Number[to_chars (decimal n)] }) } } }
-// The greatest value of its slider.
-val greatest_size : chars ⇒ uint64 = fun k { if is_str k "surface" { 100u64 } else { 30u64 } }
-val size_of_declaration : list⟨definition⟩ ⇒ float64 ⇒ declaration ⇒ uint64 = fun l time d {
-  let usual = if is_str d.meaning.kind "curve" { 3u64 } else { if is_str d.meaning.kind "point" { 10u64 } else { if is_str d.meaning.kind "surface" { 100u64 } else { 4u64 } } };
-  case size_name d.meaning.kind { None → 0u64 | Some[s] → case declared_of d.meaning.body { Bad[_] → usual | Fine[r] →
-    case property_named r.properties s { None → usual | Some[e] →
-      case one_term l e { Bad[_] → usual | Fine[t] →
-        let x = value_at (at_time time) t *ᶠ (if is_str d.meaning.kind "surface" { 100f64 } else { 1f64 }) +ᶠ 0.5f64;
-        if 0f64 ≤ᶠ x { if x ≤ᶠ 1000f64 { f64_to_u64 x } else { 1000u64 } } else { 0u64 } } } } } }
-// Only the surfaces, the curves, the points and the segments have a color.
-val has_color : chars ⇒ bool = fun k { is_str k "surface" || is_str k "curve" || is_str k "point" || is_str k "segment" }
 
-// The color of a declaration, from 0 to 100, at this time. It is white if it is not written.
-type percents = { red : uint64 ; green : uint64 ; blue : uint64 }
-val percent : float64 ⇒ term ⇒ uint64 = fun time t {
-  let x = value_at (at_time time) t *ᶠ 100f64 +ᶠ 0.5f64; if 0f64 ≤ᶠ x { if x ≤ᶠ 100f64 { f64_to_u64 x } else { 100u64 } } else { 0u64 } }
-val color_of_declaration : list⟨definition⟩ ⇒ float64 ⇒ declaration ⇒ percents = fun l time d {
-  let white : percents = { red = 100u64, green = 100u64, blue = 100u64 };
-  case declared_of d.meaning.body { Bad[_] → white | Fine[r] →
-    case property_named r.properties "color" { None → white | Some[e] →
-      case three_terms l e { Bad[_] → white | Fine[p] → { red = percent time p.x, green = percent time p.y, blue = percent time p.z } } } } }
+//// The parts of a declaration //////////////////////////////////////////////
+
+// The first part has the name "": it is a name, = and the value.
+type part_text = { name : chars ; text : str }
+type edit = [ Set of { name : chars ; value : expression } ; Remove of chars ; Part of part_text ]
+val no_name : chars = []
+val expression_text : expression ⇒ str = fun e { case e { Text[t] → of_chars t | _ → of_chars (spell (write Lists e [])) } }
+val read_text : str ⇒ option⟨expression⟩ = fun s {
+  case read_expression (put_before (tokens_of (to_chars s)) (End :: [])) {
+    Wrong   → None
+    Read[r] → case r.rest { [] → None | t :: l → case t { End → if no_more l { Some[r.value] } else { None } | _ → None } } } }
+val rec remove_in : list⟨expression⟩ ⇒ chars ⇒ list⟨expression⟩ = fun l n {
+  case l { [] → [] | e :: l →
+    let here : bool = case e { Equation[r] → case r.left { Variable[m] → same_chars m n | _ → false } | _ → false }; if here { l } else { e :: remove_in l n } } }
+val remove_property : expression ⇒ chars ⇒ expression = fun e n { case parts_of e [] { [] → e | f :: l → several_of f (remove_in l n) } }
+val set_first : expression ⇒ expression ⇒ expression = fun e v { case parts_of e [] { [] → v | _ :: l → several_of v l } }
+val with_body : declaration ⇒ expression ⇒ declaration = fun d e { changed d { kind = d.meaning.kind, body = e } }
+// The declaration after a change, or nothing if the text cannot be read.
+val edited : declaration ⇒ edit ⇒ option⟨declaration⟩ = fun d e {
+  let b = d.meaning.body;
+  case e {
+    Set[p]    → Some[with_body d (set_property b p.name p.value)]
+    Remove[n] → Some[with_body d (remove_property b n)]
+    Part[p]   →
+      if is_str p.name "legend" { Some[with_body d (set_property b p.name Text[to_chars p.text])] } else {
+        case read_text p.text { None → None | Some[v] → Some[with_body d (if no_more p.name { set_first b v } else { set_property b p.name v })] } } } }
+
+// What each kind of declaration can have.
+val names_for : chars ⇒ list⟨str⟩ = fun k {
+  if is_str k "surface" { "color" :: "back" :: "opacity" :: "bound" :: [] } else { if is_str k "curve" { "on" :: "color" :: "width" :: [] } else {
+  if is_str k "point" { "color" :: "size" :: "legend" :: [] } else { if is_str k "segment" { "color" :: "size" :: [] } else { [] } } } } }
+// The value of a new property. [surfaces] are the names of the surfaces.
+val first_value : str ⇒ list⟨str⟩ ⇒ expression = fun n surfaces {
+  if str_equal n "color" || str_equal n "back" { color_expression 90u64 60u64 20u64 } else { if str_equal n "opacity" { hundredths 50u64 } else {
+  if str_equal n "bound" { Variable[to_chars "z"] } else { if str_equal n "legend" { Text[to_chars "text"] } else {
+  if str_equal n "on" { Variable[to_chars (case surfaces { [] → "s" | x :: _ → x })] } else { Number[to_chars "5"] } } } } } }
+val rec surface_names : document ⇒ list⟨str⟩ = fun l {
+  case l { [] → [] | i :: l →
+    let rest = surface_names l;
+    case i { Other[_] → rest | Good[d] →
+      if is_str d.meaning.kind "surface" { case parts_of d.meaning.body [] { [] → rest | e :: _ → case e { Equation[r] → expression_text r.left :: rest | _ → rest } } } else { rest } } } }
