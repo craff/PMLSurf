@@ -44,12 +44,17 @@ val painted_of : figure ⇒ option⟨picture_of⟩ = fun f {
         Some[{ painted = { shape = r.shape, bounds = b.shapes, lines = c.lines, color = 0u64, back = 3u64 }, given = rev_app c.given.terms [] }] } } } }
 val object_with : ∀m, ∀n∈nat, room 0u64 n ⇒ uint64 ⇒ painted ⇒ row⟨n,float32⟩ ⇒ object⟨m⟩ = fun n h size e u {
   let layout : layout⟨row⟨n⟩⟩ = row_layout n {} size; let shape : shader⟨row⟨n⟩⟩ = surface e; { shape = shape, layout = layout, values = u, click = None } }
-val object_of : ∀m, view⟨float32⟩ ⇒ float64 ⇒ figure ⇒ option⟨object⟨m⟩⟩ = fun v time f {
+// Half of the height that is seen at the distance 1 from the eye, divided by half of the number of lines, is the size of a pixel there.
+val moment_of : view⟨float32⟩ ⇒ float64 ⇒ moment = fun v time {
+  let pixel = 2f32 /ᶠ₃₂ (eye_distance *ᶠ₃₂ v.tall); let k : float32 ⇒ float64 = fun c { f32_to_f64 (0f32 -ᶠ₃₂ pixel *ᶠ₃₂ c) };
+  { time = time, base = f32_to_f64 (2f32 *ᶠ₃₂ v.far /ᶠ₃₂ v.tall), right = k v.c1, up = k v.c2, front = k v.c3 } }
+val object_of : ∀m, view⟨float32⟩ ⇒ moment ⇒ figure ⇒ option⟨object⟨m⟩⟩ = fun v time f {
   case painted_of f { None → None | Some[p] →
     let l = view_list v (map (fun t { f32_of_f64 (value_at time t) }) p.given); let n = length l;
     if room 0u64 n { Some[object_with n {} (length_of l) p.painted l] } else { None } } }
-val rec objects_of : ∀m, view⟨float32⟩ ⇒ float64 ⇒ list⟨figure⟩ ⇒ scene⟨m⟩ = fun v time l {
-  case l { [] → [] | f :: l → let r = objects_of v time l; case object_of v time f { None → r | Some[o] → o :: r } } }
+val rec objects_at : ∀m, view⟨float32⟩ ⇒ moment ⇒ list⟨figure⟩ ⇒ scene⟨m⟩ = fun v time l {
+  case l { [] → [] | f :: l → let r = objects_at v time l; case object_of v time f { None → r | Some[o] → o :: r } } }
+val objects_of : ∀m, view⟨float32⟩ ⇒ float64 ⇒ list⟨figure⟩ ⇒ scene⟨m⟩ = fun v time l { objects_at v (moment_of v time) l }
 
 val rec scene_from : scene_state ⇒ document ⇒ scene_state = fun s d {
   case d { [] → s | i :: d →

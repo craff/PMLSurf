@@ -15,7 +15,7 @@ let a = 0.5;
 let q(x, y, z) = x^2 + y^2 - z^2;       # the definitions are used by what follows
 surface s = q(x, y, z) - a,
   color = (0.9, 0.6, 0.2), back = (0.3, 0.6, 0.9), bound = x^2 + y^2 + z^2 - 9, legend = "one sheet";
-curve c = y, on = s, color = (1, 1, 1), width = 1.5;
+curve c = y, on = s, color = (1, 1, 1), width = 3.5;
 point p = (1, 0, 0.5), legend = "A";
 axes a = 2, legend = ("x", "y", "z");
 view v = (0.3, 0.2, 0), far = 100;

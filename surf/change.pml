@@ -55,7 +55,7 @@ val has_color : chars ⇒ bool = fun k { is_str k "surface" || is_str k "curve" 
 // The color of a declaration, from 0 to 100, at this time. It is white if it is not written.
 type percents = { red : uint64 ; green : uint64 ; blue : uint64 }
 val percent : float64 ⇒ term ⇒ uint64 = fun time t {
-  let x = value_at time t *ᶠ 100f64 +ᶠ 0.5f64; if 0f64 ≤ᶠ x { if x ≤ᶠ 100f64 { f64_to_u64 x } else { 100u64 } } else { 0u64 } }
+  let x = value_at (at_time time) t *ᶠ 100f64 +ᶠ 0.5f64; if 0f64 ≤ᶠ x { if x ≤ᶠ 100f64 { f64_to_u64 x } else { 100u64 } } else { 0u64 } }
 val color_of_declaration : list⟨definition⟩ ⇒ float64 ⇒ declaration ⇒ percents = fun l time d {
   let white : percents = { red = 100u64, green = 100u64, blue = 100u64 };
   case declared_of d.meaning.body { Bad[_] → white | Fine[r] →

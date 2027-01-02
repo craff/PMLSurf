@@ -28,7 +28,7 @@ val rec shape_of : term ⇒ given ⇒ shaped = fun t g {
       Times[r] → two (shape_of r.left g) (fun g { shape_of r.right g }) (fun a b { Product[{ left = a, right = b }] }) | Over[r] → two (shape_of r.left g) (fun g { shape_of r.right g }) (fun a b { Quotient[{ left = a, right = b }] })
       Power[r] → case shape_of r.base g { Not_shape → Not_shape | Shaped[s] → Shaped[{ shape = Raised[{ base = s.shape, exponent = r.exponent }], given = s.given }] }
       // a function of x is not for the card yet
-      Apply[_] → Not_shape | Time → Not_shape | Constant[_] → Not_shape | Argument[_] → Not_shape } } }
+      Apply[_] → Not_shape | Time → Not_shape | Camera[_] → Not_shape | Constant[_] → Not_shape | Argument[_] → Not_shape } } }
 
 //// Values //////////////////////////////////////////////////////////////////
 

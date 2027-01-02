@@ -46,7 +46,7 @@ val turn : view⟨float32⟩ ⇒ uint64 ⇒ uint64 ⇒ view⟨float32⟩ = fun v
   let a = { x = v.a1, y = v.a2, z = v.a3 }; let b = { x = v.b1, y = v.b2, z = v.b3 }; let c = { x = v.c1, y = v.c2, z = v.c3 };
   let pixels = fun n { 0.01f32 *ᶠ₃₂ f32_of_i64 (i64_of_u64 n) };
   let c = unit (plus (plus c (0f32 -ᶠ₃₂ pixels right) a) (pixels down) b); let a = unit (plus a (0f32 -ᶠ₃₂ dot a c) c); let b = cross c a;
-  { a1 = a.x, a2 = a.y, a3 = a.z, b1 = b.x, b2 = b.y, b3 = b.z, c1 = c.x, c2 = c.y, c3 = c.z, far = v.far, wide = v.wide } }
+  { a1 = a.x, a2 = a.y, a3 = a.z, b1 = b.x, b2 = b.y, b3 = b.z, c1 = c.x, c2 = c.y, c3 = c.z, far = v.far, wide = v.wide, tall = v.tall } }
 
 
 // What is being asked to the user, or to the system.
@@ -130,18 +130,19 @@ val is_choosing : state ⇒ bool = fun s { case s.work { Choose_read → true | 
 
 // The texts of the scene are written over the picture.
 val on_screen : view⟨float32⟩ ⇒ box ⇒ vector ⇒ place = fun v b p {
-  let x = (v.a1 *ᶠ₃₂ p.x +ᶠ₃₂ v.a2 *ᶠ₃₂ p.y +ᶠ₃₂ v.a3 *ᶠ₃₂ p.z) /ᶠ₃₂ (v.far *ᶠ₃₂ v.wide); let y = (v.b1 *ᶠ₃₂ p.x +ᶠ₃₂ v.b2 *ᶠ₃₂ p.y +ᶠ₃₂ v.b3 *ᶠ₃₂ p.z) /ᶠ₃₂ v.far;
+  let eye = eye_distance *ᶠ₃₂ v.far; let away = (eye -ᶠ₃₂ (v.c1 *ᶠ₃₂ p.x +ᶠ₃₂ v.c2 *ᶠ₃₂ p.y +ᶠ₃₂ v.c3 *ᶠ₃₂ p.z)) /ᶠ₃₂ eye;
+  let x = (v.a1 *ᶠ₃₂ p.x +ᶠ₃₂ v.a2 *ᶠ₃₂ p.y +ᶠ₃₂ v.a3 *ᶠ₃₂ p.z) /ᶠ₃₂ (away *ᶠ₃₂ v.far *ᶠ₃₂ v.wide); let y = (v.b1 *ᶠ₃₂ p.x +ᶠ₃₂ v.b2 *ᶠ₃₂ p.y +ᶠ₃₂ v.b3 *ᶠ₃₂ p.z) /ᶠ₃₂ (away *ᶠ₃₂ v.far);
   let at : float32 ⇒ uint64 ⇒ uint64 = fun x n { f32_to_u64 ((clamp (0.5f32 *ᶠ₃₂ (x +ᶠ₃₂ 1f32))) *ᶠ₃₂ f32_of_u64 n) };
   { x = b.left + at x b.width, y = b.top + at (0f32 -ᶠ₃₂ y) b.height } }
 val rec draw_labels : theme ⇒ view⟨float32⟩ ⇒ float64 ⇒ box ⇒ box ⇒ list⟨text_label⟩ ⇒ list⟨drawing⟩ = fun t v time b clip l {
   case l { [] → [] | k :: l →
-    let f = fun x { f32_of_f64 (value_at time x) }; let p = on_screen v b { x = f k.x, y = f k.y, z = f k.z };
+    let f = fun x { f32_of_f64 (value_at (at_time time) x) }; let p = on_screen v b { x = f k.x, y = f k.y, z = f k.z };
     drawn (common clip b) Text[{ left = p.x + 7u64, top = p.y - 22u64, face = t.bold, text = of_chars k.text, color = t.ink }] :: draw_labels t v time b clip l } }
 val labelled : ∀s m, (theme ⇒ box ⇒ box ⇒ list⟨drawing⟩) ⇒ control⟨s,m⟩ ⇒ control⟨s,m⟩ = fun f c {
   { start = c.start, width = c.width, height = c.height, react = c.react, draw = fun t b clip s { put_before (c.draw t b clip s) (f t b clip) } } }
 
 val view_for : state ⇒ uint64 ⇒ uint64 ⇒ view⟨float32⟩ = fun s w h {
-  { (s.view : view⟨float32⟩) with wide = if h =? 0u64 { 1f32 } else { f32_of_u64 w /ᶠ₃₂ f32_of_u64 h } } }
+  { (s.view : view⟨float32⟩) with wide = if h =? 0u64 { 1f32 } else { f32_of_u64 w /ᶠ₃₂ f32_of_u64 h }, tall = if h =? 0u64 { 1f32 } else { f32_of_u64 h } } }
 val turn_message : uint64 ⇒ uint64 ⇒ message = fun x y { Turn[{ right = x, down = y }] }
 val stop : message = Stop
 val write_message : str ⇒ message = fun s { Write[s] }
@@ -185,7 +186,7 @@ val window_of : state ⇒ control⟨window_state,message⟩ = fun s {
 
 val program_of : str ⇒ str ⇒ app⟨state,message⟩ = fun name text {
   let d = open_text (to_chars text);
-  let front : view⟨float32⟩ = { a1 = 1f32, a2 = 0f32, a3 = 0f32, b1 = 0f32, b2 = 1f32, b3 = 0f32, c1 = 0f32, c2 = 0f32, c3 = 1f32, far = 2f32, wide = 1f32 };
+  let front : view⟨float32⟩ = { a1 = 1f32, a2 = 0f32, a3 = 0f32, b1 = 0f32, b2 = 1f32, b3 = 0f32, c1 = 0f32, c2 = 0f32, c3 = 1f32, far = 2f32, wide = 1f32, tall = 480f32 };
   { start = { items = d, scene = scene_from empty_scene d, chosen = 0u64, view = turn (turn front 40u64 0u64) 0u64 30u64, time = 0f64, paused = false, speed = 1f64
             , browser = browser_at name, work = No_work, report = "" }
   , step = step, finished = fun _ { false }, clock = { running = fun s { not s.paused }, tick = fun n { Tick[n] :: [] } }, effects = { wanted = is_wanted, perform = perform }

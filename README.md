@@ -8,7 +8,8 @@ It is also the first program of the graphical toolkit of PML, which is in the li
 [C_INTERFACE.md](https://github.com/craff/pml/blob/latest/C_INTERFACE.md).
 
 **What works**: a scene is written in a small language, and shown in a window with its time. It has surfaces, curves on a surface, points, segments and
-axes, with definitions and `time`. The declarations are in a list, and the one that is chosen is changed in a field. The card draws the picture, with OpenGL.
+axes, with definitions and `time`. The declarations are in a list, and the one that is chosen is changed in a field. Its color has three sliders, and the scene can be read and written.
+The view is the one of an eye, with an angle of 45 degrees. The sizes of the points, of the segments and of the curves are in pixels: they do not depend on the distance. The card draws the picture, with OpenGL.
 
 ```
 export PML_PATH=/path/to/pml        # the directory that contains lib
@@ -18,7 +19,7 @@ pml -c surf/main.pml -o pmlsurf && SCENE=scenes/dandelin.surf ./pmlsurf
 ```
 let q(u, v, w) = u^2 + v^2 - w^2;
 surface s = q(x, y, z) - 0.5, color = (0.95, 0.6, 0.2), bound = (z - 1.4, -1.4 - z);
-curve c = z, on = s, width = 1.5;
+curve c = z, on = s, width = 3.5;
 point p = (sqrt(0.5), 0, 0), legend = "P";
 ```
 
@@ -32,7 +33,7 @@ same meaning (`text_law`), and a file that is opened and written again does not 
 - `surf/main.pml`: the interface.
 - `tests/scene.pml`: the scenes drawn by the card, in files.
 
-**Next**: see [DESIGN.md](DESIGN.md). The scene cannot be saved yet. A surface that the function only touches, such as `(x^2 + y^2 + z^2 - 1)^2`, is not seen.
+**Next**: see [DESIGN.md](DESIGN.md). A surface that the function only touches, such as `(x^2 + y^2 + z^2 - 1)^2`, is not seen.
 The functions such as `sin` are for the numbers and the time, not for `x`, `y` and `z`.
 
 - `master`: what is reviewed.

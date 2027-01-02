@@ -33,11 +33,20 @@ val here : point_of_terms = { x = X, y = Y, z = Z }
 val from_to : point_of_terms ⇒ point_of_terms ⇒ point_of_terms = fun p q { { x = minus_of q.x p.x, y = minus_of q.y p.y, z = minus_of q.z p.z } }
 val inner_of : point_of_terms ⇒ point_of_terms ⇒ term = fun p q { plus_of (plus_of (times_of p.x q.x) (times_of p.y q.y)) (times_of p.z q.z) }
 val ball_of : point_of_terms ⇒ term ⇒ term = fun p r { let u = from_to p here; minus_of (inner_of u u) (times_of r r) }
-// A bar from [p] to [q]: the square of the distance to the line, times the one of its length.
-val bar_of : chars ⇒ point_of_terms ⇒ point_of_terms ⇒ term ⇒ color3 ⇒ figure = fun n p q r c {
+// The radius at the point [p] of what has [size] pixels of diameter on the screen.
+val radius_at : term ⇒ point_of_terms ⇒ term = fun size p {
+  let m : uint64 ⇒ term ⇒ term = fun i a { times_of Camera[i] a };
+  times_of (times_of Constant[0.5f64] size) (plus_of (plus_of (plus_of Camera[0u64] (m 1u64 p.x)) (m 2u64 p.y)) (m 3u64 p.z)) }
+val plain_figure : chars ⇒ term ⇒ list⟨term⟩ ⇒ color3 ⇒ figure = fun n t b c { { name = n, function = t, bounds = b, color = c, back = c, curves = [] } }
+val dot_figure : chars ⇒ point_of_terms ⇒ term ⇒ color3 ⇒ figure = fun n p size c { plain_figure n (ball_of p (radius_at size p)) [] c }
+// A segment from [p] to [q] is a cone, and a ball at each end: it has the same size everywhere on the screen.
+// The function is the square of the distance to the line minus the one of the radius, times the one of the length.
+val bar_of : chars ⇒ point_of_terms ⇒ point_of_terms ⇒ term ⇒ color3 ⇒ list⟨figure⟩ = fun n p q size c {
   let u = from_to p q; let v = from_to p here; let k = inner_of u u; let m = inner_of v u;
-  { name = n, function = minus_of (times_of k (minus_of (inner_of v v) (times_of r r))) (times_of m m)
-  , bounds = minus_of Constant[0f64] m :: inner_of (from_to q here) u :: [], color = c, back = c, curves = [] } }
+  let first = radius_at size p; let last = radius_at size q; let length = Apply[{ function = Root, argument = k }];
+  let radius = plus_of (times_of first length) (times_of m Over[{ left = minus_of last first, right = length }]);
+  let cone = minus_of (minus_of (times_of k (inner_of v v)) (times_of m m)) (times_of radius radius);
+  plain_figure n cone (minus_of Constant[0f64] m :: minus_of m k :: []) c :: dot_figure [] p size c :: dot_figure [] q size c :: [] }
 
 //// The parts of a declaration //////////////////////////////////////////////
 
@@ -114,21 +123,21 @@ val add_point : scene_state ⇒ declared ⇒ outcome = fun s d {
   let k = s.definitions; let l = d.properties;
   case simple_name d.header { Bad[b] → Bad[b] | Fine[n] → case three_terms k d.value { Bad[b] → Bad[b] | Fine[p] →
     case color_property k l "color" (rgb_of 0.9f64 0.15f64 0.15f64) { Bad[b] → Bad[b] | Fine[c] →
-      case number_property k l "size" 0.05f64 { Bad[b] → Bad[b] | Fine[r] →
-        Fine[with_figures s ({ name = n, function = ball_of p r, bounds = [], color = c, back = c, curves = [] } :: []) (label_at (text_property l "legend") p)] } } } } }
+      case number_property k l "size" 10f64 { Bad[b] → Bad[b] | Fine[r] →
+        Fine[with_figures s (dot_figure n p r c :: []) (label_at (text_property l "legend") p)] } } } } }
 val add_segment : scene_state ⇒ declared ⇒ outcome = fun s d {
   let k = s.definitions; let l = d.properties;
   case simple_name d.header { Bad[b] → Bad[b] | Fine[n] → case parts_of d.value [] { [] → bad "two points are expected" [] | e :: m →
     case m { [] → bad "two points are expected" [] | f :: _ →
       case three_terms k e { Bad[b] → Bad[b] | Fine[p] → case three_terms k f { Bad[b] → Bad[b] | Fine[q] →
         case color_property k l "color" (rgb_of 0.7f64 0.7f64 0.75f64) { Bad[b] → Bad[b] | Fine[c] →
-          case number_property k l "size" 0.02f64 { Bad[b] → Bad[b] | Fine[r] → Fine[with_figures s (bar_of n p q r c :: []) []] } } } } } } } }
+          case number_property k l "size" 4f64 { Bad[b] → Bad[b] | Fine[r] → Fine[with_figures s (bar_of n p q r c) []] } } } } } } } }
 val add_axes : scene_state ⇒ declared ⇒ outcome = fun s d {
   let zero = Constant[0f64]; let o : point_of_terms = { x = zero, y = zero, z = zero };
   case one_term s.definitions d.value { Bad[b] → Bad[b] | Fine[t] →
-    let bar = fun p c { bar_of [] o p Constant[0.012f64] c };
+    let bar : point_of_terms ⇒ color3 ⇒ list⟨figure⟩ = fun p c { bar_of [] o p Constant[3f64] c };
     let px : point_of_terms = { x = t, y = zero, z = zero }; let py : point_of_terms = { x = zero, y = t, z = zero }; let pz : point_of_terms = { x = zero, y = zero, z = t };
-    Fine[with_figures s (bar px (rgb_of 0.8f64 0.2f64 0.2f64) :: bar py (rgb_of 0.2f64 0.7f64 0.2f64) :: bar pz (rgb_of 0.2f64 0.3f64 0.9f64) :: [])
+    Fine[with_figures s (app (bar px (rgb_of 0.8f64 0.2f64 0.2f64)) (app (bar py (rgb_of 0.2f64 0.7f64 0.2f64)) (bar pz (rgb_of 0.2f64 0.3f64 0.9f64))))
       (app (label_at (to_chars "x") px) (app (label_at (to_chars "y") py) (label_at (to_chars "z") pz)))] } }
 // A curve is on the surface that has the name [n].
 val rec put_curve : list⟨figure⟩ ⇒ chars ⇒ curve ⇒ option⟨list⟨figure⟩⟩ = fun l n c {
@@ -139,7 +148,7 @@ val add_curve : scene_state ⇒ declared ⇒ outcome = fun s d {
   let k = s.definitions; let l = d.properties;
   case one_term k d.value { Bad[b] → Bad[b] | Fine[t] → case property_named l "on" { None → bad "a curve needs on = and the name of a surface" [] | Some[e] →
     case simple_name e { Bad[b] → Bad[b] | Fine[n] → case color_property k l "color" (rgb_of 1f64 1f64 1f64) { Bad[b] → Bad[b] | Fine[c] →
-      case number_property k l "width" 1f64 { Bad[b] → Bad[b] | Fine[w] →
+      case number_property k l "width" 2.5f64 { Bad[b] → Bad[b] | Fine[w] →
         case put_curve s.figures n { function = t, color = c, width = w } { None → bad "no surface is called" n | Some[f] →
           Fine[{ definitions = s.definitions, figures = f, labels = s.labels, mistakes = s.mistakes }] } } } } } } }
 

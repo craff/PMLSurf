@@ -17,9 +17,9 @@ include lib.text
 include surf.expression
 
 type function = [ Sine ; Cosine ; Tangent ; Arc_sine ; Arc_cosine ; Arc_tangent ; Exponential ; Logarithm ; Root ]
-// [Argument] is for the definitions: its number, from 0.
+// [Argument] is for the definitions: its number, from 0. [Camera] is a number of [moment]: the scene cannot name it.
 type rec term =
-  [ X ; Y ; Z ; Time ; Constant of float64 ; Argument of uint64 ; Apply of { function : function ; argument : term }
+  [ X ; Y ; Z ; Time ; Camera of uint64 ; Constant of float64 ; Argument of uint64 ; Apply of { function : function ; argument : term }
   ; Plus of { left : term ; right : term } ; Minus of { left : term ; right : term } ; Times of { left : term ; right : term }
   ; Over of { left : term ; right : term } ; Power of { base : term ; exponent : uint64 } ]
 
@@ -54,7 +54,7 @@ val rec count_terms : list⟨term⟩ ⇒ uint64 = fun l { case l { [] → 0u64 |
 // The body of a definition, with these arguments.
 val rec instance : list⟨term⟩ ⇒ term ⇒ term = fun l t {
   case t {
-    X → X | Y → Y | Z → Z | Time → Time | Constant[c] → Constant[c] | Argument[i] → nth_term l i
+    X → X | Y → Y | Z → Z | Time → Time | Camera[i] → Camera[i] | Constant[c] → Constant[c] | Argument[i] → nth_term l i
     Apply[r] → Apply[{ function = r.function, argument = instance l r.argument }] | Power[r] → Power[{ base = instance l r.base, exponent = r.exponent }]
     Plus[r]  → Plus[{ left = instance l r.left, right = instance l r.right }] | Minus[r] → Minus[{ left = instance l r.left, right = instance l r.right }]
     Times[r] → Times[{ left = instance l r.left, right = instance l r.right }] | Over[r] → Over[{ left = instance l r.left, right = instance l r.right }] } }
@@ -101,16 +101,20 @@ val apply_function : function ⇒ float64 ⇒ float64 = fun f x {
   case f { Sine → sin x | Cosine → cos x | Tangent → tan x | Arc_sine → asin x | Arc_cosine → acos x | Arc_tangent → atan x | Exponential → exp x
            Logarithm → log x | Root → f64_sqrt x } }
 val rec power64 : ∀o, sized64⟨o⟩ ⇒ float64 ⇒ float64 = fun n x { case n { 0u64 → 1f64 | n + 1u64 → x *ᶠ power64 n x } }
+// The size of a pixel at the point (x, y, z) is base + x right + y up + z front: it grows with the distance to the eye.
+type moment = { time : float64 ; base : float64 ; right : float64 ; up : float64 ; front : float64 }
+val at_time : float64 ⇒ moment = fun time { { time = time, base = 0f64, right = 0f64, up = 0f64, front = 0f64 } }
 // x, y and z are 0.
-val rec value_at : float64 ⇒ term ⇒ float64 = fun time t {
+val rec value_at : moment ⇒ term ⇒ float64 = fun time t {
   case t {
-    X → 0f64 | Y → 0f64 | Z → 0f64 | Argument[_] → 0f64 | Time → time | Constant[c] → c
+    X → 0f64 | Y → 0f64 | Z → 0f64 | Argument[_] → 0f64 | Time → time.time | Constant[c] → c
+    Camera[i] → if i =? 0u64 { time.base } else { if i =? 1u64 { time.right } else { if i =? 2u64 { time.up } else { time.front } } }
     Apply[r] → apply_function r.function (value_at time r.argument) | Power[r] → power64 (sized r.exponent) (value_at time r.base)
     Plus[r]  → value_at time r.left +ᶠ value_at time r.right | Minus[r] → value_at time r.left -ᶠ value_at time r.right
     Times[r] → value_at time r.left *ᶠ value_at time r.right | Over[r]  → value_at time r.left /ᶠ value_at time r.right } }
 // Is this the same number at all the points?
 val rec is_given : term ⇒ bool = fun t {
   case t {
-    X → false | Y → false | Z → false | Argument[_] → true | Time → true | Constant[_] → true | Apply[r] → is_given r.argument | Power[r] → is_given r.base
+    X → false | Y → false | Z → false | Argument[_] → true | Time → true | Camera[_] → true | Constant[_] → true | Apply[r] → is_given r.argument | Power[r] → is_given r.base
     Plus[r]  → is_given r.left && is_given r.right | Minus[r] → is_given r.left && is_given r.right
     Times[r] → is_given r.left && is_given r.right | Over[r]  → is_given r.left && is_given r.right } }

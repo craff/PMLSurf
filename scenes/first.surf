@@ -2,7 +2,7 @@
 let a = 0.5 + 0.3 * sin(time);
 let q(u, v, w) = u^2 + v^2 - w^2;
 surface s = q(x, y, z) - a, color = (0.95, 0.6, 0.2), back = (0.3, 0.6, 0.95), bound = (z - 1.4, -1.4 - z);
-curve c = z, on = s, color = (1, 1, 1), width = 1.5;
+curve c = z, on = s, color = (1, 1, 1), width = 3.5;
 curve d = x - y, on = s, color = (0.1, 0.1, 0.1);
-point p = (sqrt(a), 0, 0), legend = "P", size = 0.08;
+point p = (sqrt(a), 0, 0), legend = "P", size = 14;
 axes l = 1.7;

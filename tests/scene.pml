@@ -23,7 +23,7 @@ include surf.paint
 
 val eye : view⟨float32⟩ =
   { a1 = 0.9f32, a2 = 0f32, a3 = 0.43588989f32, b1 = -0.13076697f32, b2 = 0.9539392f32, b3 = 0.27f32, c1 = -0.41581250f32, c2 = -0.3f32, c3 = 0.85854528f32
-  , far = 2f32, wide = 1f32 }
+  , far = 2f32, wide = 1f32, tall = 480f32 }
 val rec print_mistakes : list⟨mistake⟩ → {} = fun l {
   case l { [] → {} | m :: l → print_mistakes l; print "WRONG "; print_str m.reason; print " "; print_str (of_chars m.name); print "\n" } }
 val draw_scene_file : card ⇒ str ⇒ str ⇒ float64 ⇒ fails⟨io_error⟩ →ꜝ {} = fun c name out time fail {
