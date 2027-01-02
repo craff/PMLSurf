@@ -7,23 +7,33 @@ It is also the first program of the graphical toolkit of PML, which is in the li
 [GRAPHIC_TOOLKIT.md](https://github.com/craff/pml/blob/latest/GRAPHIC_TOOLKIT.md) and
 [C_INTERFACE.md](https://github.com/craff/pml/blob/latest/C_INTERFACE.md).
 
-**What works**: a window with a polynomial in `x`, `y` and `z` and the surface where it is zero. The surface is turned with the mouse,
-and the polynomial can be changed: the last correct one is shown. The same program runs on Linux (X11 and Wayland) and on Windows.
+**What works**: a scene is written in a small language, and shown in a window with its time. It has surfaces, curves on a surface, points, segments and
+axes, with definitions and `time`. The declarations are in a list, and the one that is chosen is changed in a field. The card draws the picture, with OpenGL.
 
 ```
 export PML_PATH=/path/to/pml        # the directory that contains lib
-pml -c surf/main.pml -o pmlsurf && ./pmlsurf
+pml -c surf/main.pml -o pmlsurf && SCENE=scenes/dandelin.surf ./pmlsurf
 ```
 
-- `surf/polynomial.pml`: reading a polynomial, and its value with any operations: numbers, or the text of a shader.
-- `surf/surface.pml`: the surface, as a shader in PML. The type of the shaders refuses a loop without end or an infinite constant.
-- `surf/main.pml`: the document, the messages, and the interface.
+```
+let q(u, v, w) = u^2 + v^2 - w^2;
+surface s = q(x, y, z) - 0.5, color = (0.95, 0.6, 0.2), bound = (z - 1.4, -1.4 - z);
+curve c = z, on = s, width = 1.5;
+point p = (sqrt(0.5), 0, 0), legend = "P";
+```
 
+The text and the meaning of a declaration always correspond: this is its type (`surf/declaration.pml`). What the program writes is read again as the
+same meaning (`text_law`), and a file that is opened and written again does not change (`file_law`).
+
+- `surf/expression.pml`, `surf/words.pml`: reading and writing the expressions, and `surf/expression_proof.pml` for the proof.
+- `surf/term.pml`, `surf/figures.pml`: the definitions, and what each declaration means.
+- `surf/shape.pml`, `surf/surface.pml`, `surf/paint.pml`: a surface as a shader in PML. The type of the shaders refuses a loop without end.
 - `surf/roots.pml`: the first zero of a function on a ray, with the algorithm of CamlSurf (cubic of Hermite, cut at the worst point).
-- `tests/card.sh`: the same surfaces drawn by the processor and by the card.
+- `surf/main.pml`: the interface.
+- `tests/scene.pml`: the scenes drawn by the card, in files.
 
-**Next**: see [DESIGN.md](DESIGN.md). The picture is still computed by the processor: coarse while the surface turns, then fine. A surface that
-the function only touches, such as `(x^2 + y^2 + z^2 - 1)^2`, is not seen.
+**Next**: see [DESIGN.md](DESIGN.md). The scene cannot be saved yet. A surface that the function only touches, such as `(x^2 + y^2 + z^2 - 1)^2`, is not seen.
+The functions such as `sin` are for the numbers and the time, not for `x`, `y` and `z`.
 
 - `master`: what is reviewed.
 - `latest`: everything. It needs the branch `latest` of PML.

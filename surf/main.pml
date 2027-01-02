@@ -1,28 +1,35 @@
-// PMLSurf: a polynomial, and the surface where it is zero. The surface is turned with the mouse.
+// PMLSurf: a scene, its declarations and its time. The scene is turned with the mouse, and a declaration is changed in the field.
 include lib.bool
+include lib.option
 include lib.list
+include lib.uint8
 include lib.uint64
 include lib.uint64_proofs
 include lib.int64
 include lib.float32
+include lib.float64
 include lib.string
 include lib.string_print
 include lib.chars
 include lib.error
 include lib.file
+include lib.environment
 include lib.shader
+include lib.picture
 include lib.scene
 include lib.event
+include lib.drawing
 include lib.control
+include lib.scroll
 include lib.field
 include lib.app
-include surf.polynomial
+include surf.expression
+include surf.term
 include surf.surface
-
-// The last correct polynomial is shown while another one is being written.
-// The picture is coarser while the surface is moving.
-type document = { text : str ; polynomial : polynomial ; error : bool ; view : view⟨float32⟩ ; moving : bool }
-type message = [ Write of str ; Turn of { right : uint64 ; down : uint64 } ; Stop ; Nearer ; Farther ]
+include surf.figures
+include surf.declaration
+include surf.file
+include surf.paint
 
 type vector = { x : float32 ; y : float32 ; z : float32 }
 val dot : vector ⇒ vector ⇒ float32 = fun u v { u.x *ᶠ₃₂ v.x +ᶠ₃₂ u.y *ᶠ₃₂ v.y +ᶠ₃₂ u.z *ᶠ₃₂ v.z }
@@ -36,40 +43,104 @@ val turn : view⟨float32⟩ ⇒ uint64 ⇒ uint64 ⇒ view⟨float32⟩ = fun v
   let a = { x = v.a1, y = v.a2, z = v.a3 }; let b = { x = v.b1, y = v.b2, z = v.b3 }; let c = { x = v.c1, y = v.c2, z = v.c3 };
   let pixels = fun n { 0.01f32 *ᶠ₃₂ f32_of_i64 (i64_of_u64 n) };
   let c = unit (plus (plus c (0f32 -ᶠ₃₂ pixels right) a) (pixels down) b); let a = unit (plus a (0f32 -ᶠ₃₂ dot a c) c); let b = cross c a;
-  { a1 = a.x, a2 = a.y, a3 = a.z, b1 = b.x, b2 = b.y, b3 = b.z, c1 = c.x, c2 = c.y, c3 = c.z, far = v.far } }
+  { a1 = a.x, a2 = a.y, a3 = a.z, b1 = b.x, b2 = b.y, b3 = b.z, c1 = c.x, c2 = c.y, c3 = c.z, far = v.far, wide = v.wide } }
 
+
+// The scene is always the one of the texts. The time goes from 0 to 2π, and starts again.
+type state = { items : document ; scene : scene_state ; chosen : uint64 ; view : view⟨float32⟩ ; time : float64 ; paused : bool ; speed : float64 }
+type message = [ Write of str ; Choose of uint64 ; Turn of { right : uint64 ; down : uint64 } ; Stop ; Nearer ; Farther ; Tick of uint64 ; Go of uint64 ; Pause
+               ; Slower ; Faster ]
+
+//// Declarations ////////////////////////////////////////////////////////////
+
+// A text is the lines before the last one, which the field does not show, and the last one.
+type two_parts = { before : chars ; line : chars }
+val rec last_line : chars ⇒ chars ⇒ chars ⇒ two_parts = fun before a l {
+  case l { [] → { before = before, line = a } | c :: l →
+    let b = put_before a (c :: []); if c =?₈ '\n' { last_line (put_before before b) [] l } else { last_line before b l } } }
+val line_of_item : item ⇒ str = fun i { of_chars (last_line [] [] (text_of_item i)).line }
+val rec nth_item : document ⇒ uint64 ⇒ item = fun d i { case d { [] → Other[[]] | x :: d → if i =? 0u64 { x } else { nth_item d (i - 1u64) } } }
+// The text of the declaration number [i] is changed, and its meaning is read again. The other ones stay as they are.
+val rec change_item : document ⇒ uint64 ⇒ str ⇒ document = fun d i s {
+  case d { [] → [] | x :: d →
+    if i =? 0u64 { let p = last_line [] [] (text_of_item x); item_of (put_before p.before (to_chars s)) :: d } else { x :: change_item d (i - 1u64) s } } }
+
+//// What each message does //////////////////////////////////////////////////
+
+val with_view : state ⇒ view⟨float32⟩ ⇒ state = fun s v {
+  { items = s.items, scene = s.scene, chosen = s.chosen, view = v, time = s.time, paused = s.paused, speed = s.speed } }
+val with_time : state ⇒ float64 ⇒ bool ⇒ float64 ⇒ state = fun s t paused speed {
+  { items = s.items, scene = s.scene, chosen = s.chosen, view = s.view, time = t, paused = paused, speed = speed } }
 val resize : view⟨float32⟩ ⇒ float32 ⇒ view⟨float32⟩ = fun v k { { (v : view⟨float32⟩) with far = v.far *ᶠ₃₂ k } }
-val write : str ⇒ document ⇒ document = fun s d {
-  case parse_all s {
-    Wrong[_] → { text = s, polynomial = d.polynomial, error = true, view = d.view, moving = false }
-    Read[r]  → { text = s, polynomial = r.value, error = false, view = d.view, moving = false } } }
-val seen_from : document ⇒ bool ⇒ view⟨float32⟩ ⇒ document = fun d moving v {
-  { text = d.text, polynomial = d.polynomial, error = d.error, view = v, moving = moving } }
-val step : message ⇒ document ⇒ document = fun m d {
+val in_turn : float64 ⇒ float64 = fun x { if x <ᶠ 6.283185307179586f64 { x } else { x -ᶠ 6.283185307179586f64 } }
+val step : message ⇒ state ⇒ state = fun m s {
   case m {
-    Write[s] → write s d
-    Turn[r]  → seen_from d true (turn d.view r.right r.down)
-    Stop     → seen_from d false d.view
-    Nearer   → seen_from d false (resize d.view 0.8f32)
-    Farther  → seen_from d false (resize d.view 1.25f32) } }
+    Write[t]  → let d = change_item s.items s.chosen t;
+                { items = d, scene = scene_from empty_scene d, chosen = s.chosen, view = s.view, time = s.time, paused = s.paused, speed = s.speed }
+    Choose[i] → { items = s.items, scene = s.scene, chosen = i, view = s.view, time = s.time, paused = s.paused, speed = s.speed }
+    Turn[r]   → with_view s (turn s.view r.right r.down)
+    Stop      → s
+    Nearer    → with_view s (resize s.view 0.8f32)
+    Farther   → with_view s (resize s.view 1.25f32)
+    Tick[n]   → with_time s (in_turn (s.time +ᶠ s.speed *ᶠ f64_of_u64 n *ᶠ 0.001f64)) s.paused s.speed
+    Go[n]     → with_time s (f64_of_u64 n *ᶠ 0.01f64) s.paused s.speed
+    Pause     → with_time s s.time (not s.paused) s.speed
+    Slower    → with_time s s.time s.paused (s.speed *ᶠ 0.7f64)
+    Faster    → with_time s s.time s.paused (s.speed *ᶠ 1.4f64) } }
 
-val front : view⟨float32⟩ = { a1 = 1f32, a2 = 0f32, a3 = 0f32, b1 = 0f32, b2 = 1f32, b3 = 0f32, c1 = 0f32, c2 = 0f32, c3 = 1f32, far = 2f32 }
-val first : str = "x^2 + y^2 - z^2 - 0.5"
-val first_document : {} ⇒ document = fun _ {
-  write first { text = first, polynomial = Number[1f32], error = false, moving = false, view = turn (turn front 60u64 0u64) 0u64 45u64 } }
+//// The window //////////////////////////////////////////////////////////////
 
-val write_message : str ⇒ message = fun s { Write[s] }
+// The texts of the scene are written over the picture.
+val on_screen : view⟨float32⟩ ⇒ box ⇒ vector ⇒ place = fun v b p {
+  let x = (v.a1 *ᶠ₃₂ p.x +ᶠ₃₂ v.a2 *ᶠ₃₂ p.y +ᶠ₃₂ v.a3 *ᶠ₃₂ p.z) /ᶠ₃₂ (v.far *ᶠ₃₂ v.wide); let y = (v.b1 *ᶠ₃₂ p.x +ᶠ₃₂ v.b2 *ᶠ₃₂ p.y +ᶠ₃₂ v.b3 *ᶠ₃₂ p.z) /ᶠ₃₂ v.far;
+  let at : float32 ⇒ uint64 ⇒ uint64 = fun x n { f32_to_u64 ((clamp (0.5f32 *ᶠ₃₂ (x +ᶠ₃₂ 1f32))) *ᶠ₃₂ f32_of_u64 n) };
+  { x = b.left + at x b.width, y = b.top + at (0f32 -ᶠ₃₂ y) b.height } }
+val rec draw_labels : theme ⇒ view⟨float32⟩ ⇒ float64 ⇒ box ⇒ box ⇒ list⟨text_label⟩ ⇒ list⟨drawing⟩ = fun t v time b clip l {
+  case l { [] → [] | k :: l →
+    let f = fun x { f32_of_f64 (value_at time x) }; let p = on_screen v b { x = f k.x, y = f k.y, z = f k.z };
+    drawn (common clip b) Text[{ left = p.x + 7u64, top = p.y - 22u64, face = t.bold, text = of_chars k.text, color = t.ink }] :: draw_labels t v time b clip l } }
+val labelled : ∀s m, (theme ⇒ box ⇒ box ⇒ list⟨drawing⟩) ⇒ control⟨s,m⟩ ⇒ control⟨s,m⟩ = fun f c {
+  { start = c.start, width = c.width, height = c.height, react = c.react, draw = fun t b clip s { put_before (c.draw t b clip s) (f t b clip) } } }
+
+val view_for : state ⇒ uint64 ⇒ uint64 ⇒ view⟨float32⟩ = fun s w h {
+  { (s.view : view⟨float32⟩) with wide = if h =? 0u64 { 1f32 } else { f32_of_u64 w /ᶠ₃₂ f32_of_u64 h } } }
 val turn_message : uint64 ⇒ uint64 ⇒ message = fun x y { Turn[{ right = x, down = y }] }
 val stop : message = Stop
-val nearer : control⟨held,message⟩ = button "+" Nearer
-val farther : control⟨held,message⟩ = button "–" Farther
-val scene_of : document ⇒ scene⟨message⟩ = fun d { { shape = surface d.polynomial, layout = view_layout, values = d.view, click = None } :: [] }
+val write_message : str ⇒ message = fun s { Write[s] }
+val choose_message : uint64 ⇒ message = fun n { Choose[n] }
+val go_message : uint64 ⇒ message = fun n { Go[n] }
+val small_button : str ⇒ message ⇒ control⟨held,message⟩ = fun s m { button s m }
+val mistakes_of : state ⇒ str = fun s {
+  case s.scene.mistakes { [] → "" | m :: _ → concat (m.reason :: " " :: of_chars m.name :: []) } }
+// The parts of the window: the type of each one says what it remembers.
+val picture_part : state ⇒ control⟨both⟨grip,{}⟩,message⟩ = fun s {
+  labelled (fun t (b:box) clip { draw_labels t (view_for s b.width b.height) s.time b clip s.scene.labels })
+    (draggable turn_message stop (canvas_for 4u64 300u64 240u64 (fun w h { objects_of (view_for s w h) s.time s.scene.figures }))) }
+type three_buttons = both⟨held,both⟨held,held⟩⟩
+val three_of : control⟨held,message⟩ ⇒ control⟨held,message⟩ ⇒ control⟨held,message⟩ ⇒ control⟨three_buttons,message⟩ = fun a b c { beside a (beside b c) }
+type time_state = both⟨three_buttons,both⟨gripped,both⟨held,held⟩⟩⟩
+val time_part : state ⇒ control⟨time_state,message⟩ = fun s {
+  let size : control⟨both⟨held,held⟩,message⟩ = beside (small_button "+" Nearer) (small_button "–" Farther);
+  beside (three_of (small_button (if s.paused { "Play" } else { "Pause" }) Pause) (small_button "Slower" Slower) (small_button "Faster" Faster))
+    (beside (slider 628u64 (f64_to_u64 (s.time *ᶠ 100f64)) go_message) size) }
+type text_state = both⟨both⟨rail,{}⟩,both⟨writing,{}⟩⟩
+val text_part : state ⇒ control⟨text_state,message⟩ = fun s {
+  above (scrollable 110u64 (list_box (map line_of_item s.items) s.chosen choose_message))
+    (above (field 60u64 (line_of_item (nth_item s.items s.chosen)) write_message) (label (mistakes_of s))) }
+type window_state = both⟨both⟨grip,{}⟩,both⟨time_state,text_state⟩⟩
+val window_of : state ⇒ control⟨window_state,message⟩ = fun s { margin 10u64 (above (picture_part s) (above (time_part s) (text_part s))) }
+
+val program_of : str ⇒ app⟨state,message⟩ = fun text {
+  let d = open_text (to_chars text);
+  let front : view⟨float32⟩ = { a1 = 1f32, a2 = 0f32, a3 = 0f32, b1 = 0f32, b2 = 1f32, b3 = 0f32, c1 = 0f32, c2 = 0f32, c3 = 1f32, far = 2f32, wide = 1f32 };
+  { start = { items = d, scene = scene_from empty_scene d, chosen = 0u64, view = turn (turn front 40u64 0u64) 0u64 30u64, time = 0f64, paused = false, speed = 1f64 }
+  , step = step, finished = fun _ { false }, clock = { running = fun s { not s.paused }, tick = fun n { Tick[n] :: [] } }
+  , view = window_of } }
+
+val first_text : str = "let a = 0.5 + 0.3 * sin(time);\nsurface s = x^2 + y^2 - z^2 - a;\ncurve c = z, on = s;\naxes l = 1.5;\n"
+// The file is the value of the variable SCENE.
 val main : {} =
   try fail {
-    let program : app⟨document,message⟩ =
-      { start = first_document {}, step = step, finished = fun _ { false }, clock = no_clock
-      , view = fun d {
-          margin 10u64 (above (draggable turn_message stop (canvas (if d.moving { 4u64 } else { 1u64 }) 240u64 240u64 (scene_of d)))
-            (beside (field 30u64 d.text write_message) (beside (label (if d.error { "?" } else { "= 0" })) (beside nearer farther)))) } };
-    run_app program "PMLSurf" 400u64 450u64 fail
+    let text : str = case variable "SCENE" { None → first_text | Some[n] → read_file n fail };
+    run_app (program_of text) "PMLSurf" 760u64 760u64 fail
   } with e { print_str (error_name e); print "\n" }

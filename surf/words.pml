@@ -5,6 +5,7 @@ include lib.list_proofs
 include lib.uint8
 include lib.uint64
 include lib.string
+include lib.chars
 include surf.expression
 
 //// Characters //////////////////////////////////////////////////////////////

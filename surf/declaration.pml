@@ -5,6 +5,7 @@ include lib.bool
 include lib.list
 include lib.uint8
 include lib.string
+include lib.chars
 include surf.expression
 include surf.expression_proof
 include surf.words

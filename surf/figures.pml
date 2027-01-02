@@ -1,0 +1,152 @@
+// What the declarations of a scene mean: surfaces with their colors, and texts.
+include lib.bool
+include lib.option
+include lib.list
+include lib.uint8
+include lib.uint64
+include lib.uint64_proofs
+include lib.float64
+include lib.string
+include lib.chars
+include surf.expression
+include surf.term
+
+// Where [function] is zero and where no function of [bounds] is positive. A color is three terms.
+type color3 = { red : term ; green : term ; blue : term }
+type curve = { function : term ; color : color3 ; width : term }
+type figure = { name : chars ; function : term ; bounds : list⟨term⟩ ; color : color3 ; back : color3 ; curves : list⟨curve⟩ }
+type text_label = { text : chars ; x : term ; y : term ; z : term }
+type mistake = { reason : str ; name : chars }
+// The last definitions and figures are at the beginning.
+type scene_state = { definitions : list⟨definition⟩ ; figures : list⟨figure⟩ ; labels : list⟨text_label⟩ ; mistakes : list⟨mistake⟩ }
+val empty_scene : scene_state = { definitions = [], figures = [], labels = [], mistakes = [] }
+
+//// Terms ///////////////////////////////////////////////////////////////////
+
+val plus_of : term ⇒ term ⇒ term = fun a b { Plus[{ left = a, right = b }] }
+val minus_of : term ⇒ term ⇒ term = fun a b { Minus[{ left = a, right = b }] }
+val times_of : term ⇒ term ⇒ term = fun a b { Times[{ left = a, right = b }] }
+val constant_of : float64 ⇒ term = fun c { Constant[c] }
+val rgb_of : float64 ⇒ float64 ⇒ float64 ⇒ color3 = fun r g b { { red = Constant[r], green = Constant[g], blue = Constant[b] } }
+type point_of_terms = { x : term ; y : term ; z : term }
+val here : point_of_terms = { x = X, y = Y, z = Z }
+val from_to : point_of_terms ⇒ point_of_terms ⇒ point_of_terms = fun p q { { x = minus_of q.x p.x, y = minus_of q.y p.y, z = minus_of q.z p.z } }
+val inner_of : point_of_terms ⇒ point_of_terms ⇒ term = fun p q { plus_of (plus_of (times_of p.x q.x) (times_of p.y q.y)) (times_of p.z q.z) }
+val ball_of : point_of_terms ⇒ term ⇒ term = fun p r { let u = from_to p here; minus_of (inner_of u u) (times_of r r) }
+// A bar from [p] to [q]: the square of the distance to the line, times the one of its length.
+val bar_of : chars ⇒ point_of_terms ⇒ point_of_terms ⇒ term ⇒ color3 ⇒ figure = fun n p q r c {
+  let u = from_to p q; let v = from_to p here; let k = inner_of u u; let m = inner_of v u;
+  { name = n, function = minus_of (times_of k (minus_of (inner_of v v) (times_of r r))) (times_of m m)
+  , bounds = minus_of Constant[0f64] m :: inner_of (from_to q here) u :: [], color = c, back = c, curves = [] } }
+
+//// The parts of a declaration //////////////////////////////////////////////
+
+type property = { name : chars ; value : expression }
+type declared = { header : expression ; value : expression ; properties : list⟨property⟩ }
+// The first one is the value of the declaration.
+val rec parts_of : expression ⇒ list⟨expression⟩ ⇒ list⟨expression⟩ = fun e l { 
+  case e { Several[r] → let one : expression = r.right; parts_of r.left (one :: l) | _ → e :: l } }
+val rec properties_of : list⟨expression⟩ ⇒ resolved⟨list⟨property⟩⟩ = fun l {
+  case l { [] → Fine[[]] | e :: l →
+    case e {
+      Equation[r] →
+        case r.left {
+          Variable[n] → case properties_of l { Bad[b] → Bad[b] | Fine[p] → Fine[{ name = n, value = r.right } :: p] }
+          _ → bad "the name of a property is expected" [] }
+      _ → bad "a property with = is expected" [] } } }
+val declared_of : expression ⇒ resolved⟨declared⟩ = fun e {
+  case parts_of e [] { [] → bad "nothing" [] | f :: l →
+    case f {
+      Equation[r] → case properties_of l { Bad[b] → Bad[b] | Fine[p] → Fine[{ header = r.left, value = r.right, properties = p }] }
+      _ → bad "a name and = are expected" [] } } }
+val rec property_named : list⟨property⟩ ⇒ str ⇒ option⟨expression⟩ = fun l s {
+  case l { [] → None | p :: l → if is_str p.name s { Some[p.value] } else { property_named l s } } }
+
+val names_with : list⟨definition⟩ ⇒ list⟨chars⟩ ⇒ names = fun d a { { definitions = d, arguments = a } }
+val one_term : list⟨definition⟩ ⇒ expression ⇒ resolved⟨term⟩ = fun d e {
+  case resolve (names_with d []) e { Bad[b] → Bad[b] | Fine[l] →
+    case l { [] → bad "nothing" [] | t :: k → if no_more k { Fine[t] } else { bad "one number is expected" [] } } } }
+val three_terms : list⟨definition⟩ ⇒ expression ⇒ resolved⟨point_of_terms⟩ = fun d e {
+  case resolve (names_with d []) e { Bad[b] → Bad[b] | Fine[l] →
+    case l { z :: l → case l { y :: l → case l { x :: l → if no_more l { Fine[{ x = x, y = y, z = z }] } else { bad "three numbers are expected" [] }
+      | [] → bad "three numbers are expected" [] } | [] → bad "three numbers are expected" [] } | [] → bad "three numbers are expected" [] } } }
+val color_property : list⟨definition⟩ ⇒ list⟨property⟩ ⇒ str ⇒ color3 ⇒ resolved⟨color3⟩ = fun d l s c {
+  case property_named l s { None → Fine[c] | Some[e] →
+    case three_terms d e { Bad[b] → Bad[b] | Fine[p] → Fine[{ red = p.x, green = p.y, blue = p.z }] } } }
+val number_property : list⟨definition⟩ ⇒ list⟨property⟩ ⇒ str ⇒ float64 ⇒ resolved⟨term⟩ = fun d l s c {
+  case property_named l s { None → Fine[Constant[c]] | Some[e] → one_term d e } }
+val terms_property : list⟨definition⟩ ⇒ list⟨property⟩ ⇒ str ⇒ resolved⟨list⟨term⟩⟩ = fun d l s {
+  case property_named l s { None → Fine[[]] | Some[e] → resolve (names_with d []) e } }
+val text_property : list⟨property⟩ ⇒ str ⇒ chars = fun l s { case property_named l s { None → [] | Some[e] → case e { Text[t] → t | _ → [] } } }
+
+//// Each declaration ////////////////////////////////////////////////////////
+
+val rec count_names : list⟨chars⟩ ⇒ uint64 = fun l { case l { [] → 0u64 | _ :: l → 1u64 + count_names l } }
+
+val rec arguments_of : list⟨expression⟩ ⇒ resolved⟨list⟨chars⟩⟩ = fun l {
+  case l { [] → Fine[[]] | e :: l →
+    case e { Variable[n] → case arguments_of l { Bad[b] → Bad[b] | Fine[k] → Fine[n :: k] } | _ → bad "the name of an argument is expected" [] } } }
+val simple_name : expression ⇒ resolved⟨chars⟩ = fun e { case e { Variable[n] → Fine[n] | _ → bad "a name is expected" [] } }
+
+// What a declaration adds to the scene.
+type outcome = resolved⟨scene_state⟩
+val define : scene_state ⇒ declared ⇒ outcome = fun s d {
+  let add : chars ⇒ list⟨chars⟩ ⇒ outcome = fun n a {
+    case resolve (names_with s.definitions a) d.value { Bad[b] → Bad[b] | Fine[l] →
+      let r : definition = { name = n, arity = count_names a, body = l };
+      Fine[{ definitions = r :: s.definitions, figures = s.figures, labels = s.labels, mistakes = s.mistakes }] } };
+  case d.header {
+    Variable[n] → add n []
+    Call[c]     → case arguments_of (parts_of c.argument []) { Bad[b] → Bad[b] | Fine[a] → add c.name a }
+    _           → bad "a name is expected after let" [] } }
+val with_figures : scene_state ⇒ list⟨figure⟩ ⇒ list⟨text_label⟩ ⇒ scene_state = fun s f l {
+  { definitions = s.definitions, figures = app f s.figures, labels = app l s.labels, mistakes = s.mistakes } }
+val label_at : chars ⇒ point_of_terms ⇒ list⟨text_label⟩ = fun t p { if no_more t { [] } else { { text = t, x = p.x, y = p.y, z = p.z } :: [] } }
+
+val add_surface : scene_state ⇒ declared ⇒ outcome = fun s d {
+  let k = s.definitions; let l = d.properties;
+  case simple_name d.header { Bad[b] → Bad[b] | Fine[n] → case one_term k d.value { Bad[b] → Bad[b] | Fine[t] →
+    case color_property k l "color" (rgb_of 0.95f64 0.65f64 0.2f64) { Bad[b] → Bad[b] | Fine[c] →
+      case color_property k l "back" (rgb_of 0.3f64 0.6f64 0.95f64) { Bad[b] → Bad[b] | Fine[back] →
+        case terms_property k l "bound" { Bad[b] → Bad[b] | Fine[g] →
+          Fine[with_figures s ({ name = n, function = t, bounds = g, color = c, back = back, curves = [] } :: []) []] } } } } } }
+val add_point : scene_state ⇒ declared ⇒ outcome = fun s d {
+  let k = s.definitions; let l = d.properties;
+  case simple_name d.header { Bad[b] → Bad[b] | Fine[n] → case three_terms k d.value { Bad[b] → Bad[b] | Fine[p] →
+    case color_property k l "color" (rgb_of 0.9f64 0.15f64 0.15f64) { Bad[b] → Bad[b] | Fine[c] →
+      case number_property k l "size" 0.05f64 { Bad[b] → Bad[b] | Fine[r] →
+        Fine[with_figures s ({ name = n, function = ball_of p r, bounds = [], color = c, back = c, curves = [] } :: []) (label_at (text_property l "legend") p)] } } } } }
+val add_segment : scene_state ⇒ declared ⇒ outcome = fun s d {
+  let k = s.definitions; let l = d.properties;
+  case simple_name d.header { Bad[b] → Bad[b] | Fine[n] → case parts_of d.value [] { [] → bad "two points are expected" [] | e :: m →
+    case m { [] → bad "two points are expected" [] | f :: _ →
+      case three_terms k e { Bad[b] → Bad[b] | Fine[p] → case three_terms k f { Bad[b] → Bad[b] | Fine[q] →
+        case color_property k l "color" (rgb_of 0.7f64 0.7f64 0.75f64) { Bad[b] → Bad[b] | Fine[c] →
+          case number_property k l "size" 0.02f64 { Bad[b] → Bad[b] | Fine[r] → Fine[with_figures s (bar_of n p q r c :: []) []] } } } } } } } }
+val add_axes : scene_state ⇒ declared ⇒ outcome = fun s d {
+  let zero = Constant[0f64]; let o : point_of_terms = { x = zero, y = zero, z = zero };
+  case one_term s.definitions d.value { Bad[b] → Bad[b] | Fine[t] →
+    let bar = fun p c { bar_of [] o p Constant[0.012f64] c };
+    let px : point_of_terms = { x = t, y = zero, z = zero }; let py : point_of_terms = { x = zero, y = t, z = zero }; let pz : point_of_terms = { x = zero, y = zero, z = t };
+    Fine[with_figures s (bar px (rgb_of 0.8f64 0.2f64 0.2f64) :: bar py (rgb_of 0.2f64 0.7f64 0.2f64) :: bar pz (rgb_of 0.2f64 0.3f64 0.9f64) :: [])
+      (app (label_at (to_chars "x") px) (app (label_at (to_chars "y") py) (label_at (to_chars "z") pz)))] } }
+// A curve is on the surface that has the name [n].
+val rec put_curve : list⟨figure⟩ ⇒ chars ⇒ curve ⇒ option⟨list⟨figure⟩⟩ = fun l n c {
+  case l { [] → None | f :: l →
+    if same_chars f.name n { Some[{ name = f.name, function = f.function, bounds = f.bounds, color = f.color, back = f.back, curves = c :: f.curves } :: l] }
+    else { case put_curve l n c { None → None | Some[m] → Some[f :: m] } } } }
+val add_curve : scene_state ⇒ declared ⇒ outcome = fun s d {
+  let k = s.definitions; let l = d.properties;
+  case one_term k d.value { Bad[b] → Bad[b] | Fine[t] → case property_named l "on" { None → bad "a curve needs on = and the name of a surface" [] | Some[e] →
+    case simple_name e { Bad[b] → Bad[b] | Fine[n] → case color_property k l "color" (rgb_of 1f64 1f64 1f64) { Bad[b] → Bad[b] | Fine[c] →
+      case number_property k l "width" 1f64 { Bad[b] → Bad[b] | Fine[w] →
+        case put_curve s.figures n { function = t, color = c, width = w } { None → bad "no surface is called" n | Some[f] →
+          Fine[{ definitions = s.definitions, figures = f, labels = s.labels, mistakes = s.mistakes }] } } } } } } }
+
+val declare : scene_state ⇒ chars ⇒ expression ⇒ scene_state = fun s kind e {
+  let r : outcome = case declared_of e { Bad[b] → Bad[b] | Fine[d] →
+    let f : str ⇒ bool = is_str kind;
+    if f "let" { define s d } else { if f "surface" { add_surface s d } else { if f "curve" { add_curve s d } else { if f "point" { add_point s d } else {
+    if f "segment" { add_segment s d } else { if f "axes" { add_axes s d } else { bad "no object is called" kind } } } } } } };
+  case r { Fine[s] → s | Bad[b] →
+    { definitions = s.definitions, figures = s.figures, labels = s.labels, mistakes = { reason = b.reason, name = b.name } :: s.mistakes } } }

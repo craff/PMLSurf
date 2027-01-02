@@ -4,8 +4,8 @@ include lib.bool
 include lib.list
 include lib.uint8
 include lib.string
+include lib.chars
 
-type chars = list⟨char⟩
 type token = [ Digits of chars ; Name of chars ; Quoted of chars ; Plus ; Minus ; Star ; Slash ; Hat ; Comma ; Open ; Close
              ; Equal ; End ; Left_brace ; Right_brace ; Unknown ]
 // A number keeps its text. Several expressions between parentheses are one: (a, b, c) is ((a, b), c), and it is also the argument of a function.
@@ -39,11 +39,11 @@ val whole_of : before ⇒ expression ⇒ expression = fun b e {
 // The parentheses that are open, with what was before.
 type opened = [ Group of before ; Function of { before : before ; name : chars } ]
 // A value is expected, or it was just read. A name may be the one of a function, and there is an exponent after ^.
-type place = [ Expected of before ; After of { before : before ; value : expression } ; Named of { before : before ; name : chars }
+type reading = [ Expected of before ; After of { before : before ; value : expression } ; Named of { before : before ; name : chars }
              ; Raised of { before : before ; value : expression } ]
 // What one token does. [Stop] is for a token that is not in an expression.
-type move = [ Go of { place : place ; stack : list⟨opened⟩ } ; Stop ; Fail ]
-val go : place ⇒ list⟨opened⟩ ⇒ move = fun p s { Go[{ place = p, stack = s }] }
+type move = [ Go of { place : reading ; stack : list⟨opened⟩ } ; Stop ; Fail ]
+val go : reading ⇒ list⟨opened⟩ ⇒ move = fun p s { Go[{ place = p, stack = s }] }
 val after : before ⇒ expression ⇒ list⟨opened⟩ ⇒ move = fun b v s { go After[{ before = b, value = v }] s }
 val expect : parts ⇒ sides ⇒ terms ⇒ factors ⇒ bool ⇒ list⟨opened⟩ ⇒ move = fun p q t f n s { go Expected[{ parts = p, sides = q, terms = t, factors = f, negative = n }] s }
 val step_expected : before ⇒ list⟨opened⟩ ⇒ token ⇒ move = fun b s t {
@@ -67,7 +67,7 @@ val step_after : before ⇒ expression ⇒ list⟨opened⟩ ⇒ token ⇒ move =
       case s { [] → Stop | o :: s →
         case o { Group[c] → after c (whole_of b v) s | Function[f] → after f.before Call[{ name = f.name, argument = whole_of b v }] s } }
     _     → Stop } }
-val step : place ⇒ list⟨opened⟩ ⇒ token ⇒ move = fun p s t {
+val step : reading ⇒ list⟨opened⟩ ⇒ token ⇒ move = fun p s t {
   case p {
     Expected[b] → step_expected b s t
     After[r]    → step_after r.before r.value s t
@@ -76,13 +76,13 @@ val step : place ⇒ list⟨opened⟩ ⇒ token ⇒ move = fun p s t {
 
 type read⟨a⟩ = [ Wrong ; Read of { value : a ; rest : list⟨token⟩ } ]
 // The value at the end, if all the parentheses are closed.
-val finish : place ⇒ list⟨opened⟩ ⇒ list⟨token⟩ ⇒ read⟨expression⟩ = fun p s l {
+val finish : reading ⇒ list⟨opened⟩ ⇒ list⟨token⟩ ⇒ read⟨expression⟩ = fun p s l {
   case s { _ :: _ → Wrong | [] →
     case p {
       After[r] → Read[{ value = whole_of r.before r.value, rest = l }]
       Named[r] → Read[{ value = whole_of r.before Variable[r.name], rest = l }]
       Expected[_] → Wrong | Raised[_] → Wrong } } }
-val rec read_from : place ⇒ list⟨opened⟩ ⇒ list⟨token⟩ ⇒ read⟨expression⟩ = fun p s l {
+val rec read_from : reading ⇒ list⟨opened⟩ ⇒ list⟨token⟩ ⇒ read⟨expression⟩ = fun p s l {
   case l { [] → finish p s [] | t :: l →
     case step p s t { Go[r] → read_from r.place r.stack l | Stop → finish p s (t :: l) | Fail → Wrong } } }
 val read_expression : list⟨token⟩ ⇒ read⟨expression⟩ = fun l { read_from Expected[nothing_before] [] l }

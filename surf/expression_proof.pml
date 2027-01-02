@@ -1,12 +1,13 @@
 // An expression that is written is read again as the same one.
 include lib.bool
 include lib.list
+include lib.chars
 include surf.expression
 
 // The place after the value [e], and before a value, when [p], [t], [f] and [n] were read before.
-val placed : parts ⇒ sides ⇒ terms ⇒ factors ⇒ bool ⇒ expression ⇒ place = fun p q t f n e {
+val placed : parts ⇒ sides ⇒ terms ⇒ factors ⇒ bool ⇒ expression ⇒ reading = fun p q t f n e {
   After[{ before = { parts = p, sides = q, terms = t, factors = f, negative = n }, value = e }] }
-val waiting : parts ⇒ sides ⇒ terms ⇒ factors ⇒ bool ⇒ place = fun p q t f n { Expected[{ parts = p, sides = q, terms = t, factors = f, negative = n }] }
+val waiting : parts ⇒ sides ⇒ terms ⇒ factors ⇒ bool ⇒ reading = fun p q t f n { Expected[{ parts = p, sides = q, terms = t, factors = f, negative = n }] }
 
 // The tokens that can follow an expression of this level, and the ones that can follow a name that is not a function.
 val is_after : level ⇒ token ⇒ bool = fun n t {
