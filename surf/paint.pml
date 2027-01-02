@@ -36,6 +36,7 @@ val rec lines_of : list⟨curve⟩ ⇒ given ⇒ some_lines = fun l g {
       case lines_of l r.given { Wrong_line → Wrong_line | Lines[s] →
         Lines[{ lines = { shape = r.shape, color = g.count, width = g.count + 3u64 } :: s.lines, given = s.given }] } } } }
 
+type both_given = { given : given ; around : option⟨uint64⟩ }
 type picture_of = { painted : painted ; given : list⟨term⟩ }
 val painted_of : figure ⇒ option⟨picture_of⟩ = fun f {
   let g = give (case f.opacity { None → Constant[1f64] | Some[t] → t }) (give_color f.back (give_color f.color { terms = [], count = 0u64 }));
@@ -43,7 +44,9 @@ val painted_of : figure ⇒ option⟨picture_of⟩ = fun f {
   case shape_of f.function g { Not_shape → None | Shaped[r] →
     case shapes_of f.bounds r.given { Some_wrong → None | Shapes[b] →
       case lines_of f.curves b.given { Wrong_line → None | Lines[c] →
-        Some[{ painted = { shape = r.shape, bounds = b.shapes, lines = c.lines, color = 0u64, back = 3u64, opacity = opacity }, given = rev_app c.given.terms [] }] } } } }
+        let g = c.given; let g : both_given = case f.around { None → { given = g, around = None }
+          | Some[b] → { given = give b.radius (give b.z (give b.y (give b.x g))), around = Some[g.count] } };
+        Some[{ painted = { shape = r.shape, bounds = b.shapes, lines = c.lines, color = 0u64, back = 3u64, opacity = opacity, around = g.around }, given = rev_app g.given.terms [] }] } } } }
 // All the figures in one brush, which does not depend on the view or on the time: it is made once. [given] are the terms whose values are given to
 // the shader, after the 12 numbers of the view.
 type ready = ∃n, { count : n∈nat ; brush : brush⟨row⟨n⟩⟩ ; given : list⟨term⟩ }

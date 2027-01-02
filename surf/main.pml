@@ -197,7 +197,7 @@ val time_part : state ⇒ control⟨time_state,message⟩ = fun s {
 type file_state = both⟨held,held⟩
 val file_part : control⟨file_state,message⟩ = beside (small_button "Open" Open) (small_button "Write" Save)
 // Two pages: the declarations, one of which is changed, or the whole text. [file_law] says that this text is the one that the user writes.
-type one_state = both⟨both⟨rail,listing⟩,both⟨rail,list⟨row_state⟩⟩⟩
+type one_state = both⟨both⟨both⟨rail,listing⟩,both⟨grip,{}⟩⟩,both⟨rail,list⟨row_state⟩⟩⟩
 type text_state = both⟨both⟨file_state,{}⟩,both⟨both⟨one_state,editing⟩,{}⟩⟩
 val page_message : uint64 ⇒ message = fun n { Page[n] }
 val write_all : str ⇒ message = fun t { Write_all[t] }
@@ -209,8 +209,11 @@ val rows_of_form : state ⇒ list⟨control⟨row_state,message⟩⟩ = fun s {
   case nth_item s.items s.chosen {
     Other[t] → first_row "text" (line_of_item Other[t]) write_message :: []
     Good[d]  → form_rows s.draft (surface_names s.items) d edit_message } }
+// The ball shows the directions of the scene, and turns it.
+val ball_of_view : state ⇒ control⟨both⟨grip,{}⟩,message⟩ = fun s {
+  let v = s.view; ball 90u64 { right = xyz v.a1 v.a2 v.a3, up = xyz v.b1 v.b2 v.b3, near = xyz v.c1 v.c2 v.c3 } turn_message stop }
 val close one_by_one : state ⇒ control⟨one_state,message⟩ = fun s {
-  above (scrolled_rows 80u64 (list_box (map line_of_item s.items) s.chosen choose_message)) (scrollable 130u64 (column new_row (rows_of_form s))) }
+  above (beside (scrolled_rows 80u64 (list_box (map line_of_item s.items) s.chosen choose_message)) (ball_of_view s)) (scrollable 130u64 (column new_row (rows_of_form s))) }
 val close whole_text : state ⇒ control⟨editing,message⟩ = fun s { editor 7u64 scene_colors (of_chars (text_of s.items)) write_all }
 val text_part : state ⇒ control⟨text_state,message⟩ = fun s {
   above (beside file_part (tab_bar ("Declarations" :: "Text" :: []) s.page page_message)) (above (either (s.page =? 0u64) (one_by_one s) (whole_text s)) (label (mistakes_of s))) }

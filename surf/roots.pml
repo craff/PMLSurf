@@ -65,14 +65,14 @@ val search_step : ∀v b p, ops⟨v,b,p⟩ ⇒ smooth⟨v⟩ ⇒ v ⇒ loop_body
   }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }) }
 
 // Give the first zero between [near] and [far], and if there is one.
-val first_zero : ∀v b p, ops⟨v,b,p⟩ ⇒ smooth⟨v⟩ ⇒ v ⇒ v ⇒ (b ⇒ v ⇒ p) ⇒ p = fun o f near far k {
+val first_zero : ∀v b p q, ops⟨v,b,p⟩ ⇒ steps⟨v,b,q⟩ ⇒ smooth⟨v⟩ ⇒ v ⇒ v ⇒ (b ⇒ v ⇒ q) ⇒ q = fun o w f near far k {
   let v, b, p such that o : ops⟨v,b,p⟩; let zero = o.num 0f32;
-  f o.share near (fun fa da { f o.share far (fun fb db {
-  o.loop search_layout 100u64 { a = near, fa = fa, da = da, b = far, fb = fb, db = db, state = zero }
+  f w.share near (fun fa da { f w.share far (fun fb db {
+  w.loop search_layout 100u64 { a = near, fa = fa, da = da, b = far, fb = fb, db = db, state = zero }
     (fun (s:search⟨v⟩) { o.leq s.state zero }) (search_step o f far) (fun (s:search⟨v⟩) {
   // the tangent gives the next place, or the middle if the tangent leaves the interval
   let half = fun x y { o.mul (o.num 0.5f32) (o.add x y) }; let abs = fun x { o.choose (o.leq zero x) x (o.sub zero x) };
-  o.loop cut_layout 24u64 { low = s.a, high = s.b, sign = s.fa, t = half s.a s.b, move = o.num 1f32 }
+  w.loop cut_layout 24u64 { low = s.a, high = s.b, sign = s.fa, t = half s.a s.b, move = o.num 1f32 }
     (fun (c:cut⟨v⟩) { o.both (o.leq (o.num 0.5f32) s.state) (o.leq (o.num 0.000002f32) c.move) })
     (fun share (c:cut⟨v⟩) next { f share c.t (fun ft dt {
       let left = o.leq (o.mul ft c.sign) zero; share (o.choose left c.low c.t) (fun low { share (o.choose left c.t c.high) (fun high {

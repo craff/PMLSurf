@@ -9,7 +9,7 @@ It is also the first program of the graphical toolkit of PML, which is in the li
 
 **What works**: a scene is written in a small language, and shown in a window with its time. It has surfaces, curves on a surface, points, segments and
 axes, with definitions and `time`. The declarations are in a list, and the one that is chosen has a form: sliders for its colors, its size and its opacity, the names of the surfaces for a curve, and texts for the expressions only. Another page has the whole text, with colors. The scene can be read and written.
-The view is the one of an eye, with an angle of 45 degrees. The sizes of the points, of the segments and of the curves are in pixels: they do not depend on the distance. The card draws the picture, with OpenGL.
+The view is the one of an eye, with an angle of 45 degrees. The sizes of the points, of the segments and of the curves are in pixels: they do not depend on the distance. The card draws the picture, with OpenGL. The scene is turned with the mouse, or with the ball.
 
 With PML installed (`make bin lib` and `sudo make install` in the branch `latest` of PML):
 

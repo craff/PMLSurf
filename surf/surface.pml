@@ -25,8 +25,8 @@ val view_from : ∀v, (uint64 ⇒ v) ⇒ view⟨v⟩ = fun f {
 // green and blue follow. The width is in pixels.
 type line = { shape : shape ; color : uint64 ; width : uint64 }
 // The surface is only seen where all the functions of [bounds] are not positive. [back] is the color of the other side, and
-// [opacity] the number of the opacity among the given ones, if it is transparent.
-type painted = { shape : shape ; bounds : list⟨shape⟩ ; lines : list⟨line⟩ ; color : uint64 ; back : uint64 ; opacity : option⟨uint64⟩ }
+// [opacity] the number of the opacity among the given ones, if it is transparent. [around] is the one of a ball around a small object.
+type painted = { shape : shape ; bounds : list⟨shape⟩ ; lines : list⟨line⟩ ; color : uint64 ; back : uint64 ; opacity : option⟨uint64⟩ ; around : option⟨uint64⟩ }
 
 type point3⟨v⟩ = { x : v ; y : v ; z : v }
 val inner : ∀v b p, ops⟨v,b,p⟩ ⇒ point3⟨v⟩ ⇒ point3⟨v⟩ ⇒ v = fun o s t { o.add (o.add (o.mul s.x t.x) (o.mul s.y t.y)) (o.mul s.z t.z) }
@@ -38,10 +38,10 @@ val slopes : ∀v b p q, ops⟨v,b,p⟩ ⇒ (uint64 ⇒ v) ⇒ sharing⟨v,q⟩ 
   value o given share e (moved s.x 0f32) (moved s.y 1f32) (moved s.z 0f32) (fun (b:dual⟨v⟩) {
   value o given share e (moved s.x 0f32) (moved s.y 0f32) (moved s.z 1f32) (fun (c:dual⟨v⟩) { k a.f { x = a.d, y = b.d, z = c.d } }) }) }) }
 
-val rec all_negative : ∀v b p, ops⟨v,b,p⟩ ⇒ (uint64 ⇒ v) ⇒ list⟨shape⟩ ⇒ point3⟨v⟩ ⇒ b ⇒ (b ⇒ p) ⇒ p = fun o given l s c k {
+val rec all_negative : ∀v b p q, ops⟨v,b,p⟩ ⇒ sharing⟨v,q⟩ ⇒ (uint64 ⇒ v) ⇒ list⟨shape⟩ ⇒ point3⟨v⟩ ⇒ b ⇒ (b ⇒ q) ⇒ q = fun o share given l s c k {
   let v, b, p such that o : ops⟨v,b,p⟩; let fixed : v ⇒ dual⟨v⟩ = fun a { { f = a, d = o.num 0f32 } };
   case l { [] → k c | e :: l →
-    value o given o.share e (fixed s.x) (fixed s.y) (fixed s.z) (fun (r:dual⟨v⟩) { all_negative o given l s (o.both c (o.leq r.f (o.num 0f32))) k }) } }
+    value o given share e (fixed s.x) (fixed s.y) (fixed s.z) (fun (r:dual⟨v⟩) { all_negative o share given l s (o.both c (o.leq r.f (o.num 0f32))) k }) } }
 // The color of the surface, or the one of the last curve that goes near the point: then the number that [k] receives is 1, and otherwise [solid]. [n] is the normal, of length 1.
 // [pixel] is half of the size of a pixel at the point.
 val rec line_color : ∀v b p, ops⟨v,b,p⟩ ⇒ (uint64 ⇒ v) ⇒ v ⇒ list⟨line⟩ ⇒ point3⟨v⟩ ⇒ point3⟨v⟩ ⇒ point3⟨v⟩ ⇒ v ⇒ (point3⟨v⟩ ⇒ v ⇒ p) ⇒ p = fun o given pixel l s n c solid k {
@@ -58,34 +58,35 @@ val rec line_color : ∀v b p, ops⟨v,b,p⟩ ⇒ (uint64 ⇒ v) ⇒ v ⇒ list�
               line_color o given pixel l s n { x = x, y = y, z = z } solid k }) }) }) }) }) }) }) }) } }
 
 // The first point of the surface that is seen, among the [n] first ones of the ray.
-val rec first_seen : ∀v b p, nat ⇒ ops⟨v,b,p⟩ ⇒ smooth⟨v⟩ ⇒ (v ⇒ (b ⇒ p) ⇒ p) ⇒ v ⇒ v ⇒ (b ⇒ v ⇒ p) ⇒ p = fun n o f good near far k {
+val rec first_seen : ∀v b p q, nat ⇒ ops⟨v,b,p⟩ ⇒ steps⟨v,b,q⟩ ⇒ smooth⟨v⟩ ⇒ (v ⇒ (b ⇒ q) ⇒ q) ⇒ v ⇒ v ⇒ (b ⇒ v ⇒ q) ⇒ q = fun n o w f good near far k {
   let v, b, p such that o : ops⟨v,b,p⟩;
-  first_zero o f near far (fun (hit:b) (t:v) {
+  first_zero o w f near far (fun (hit:b) (t:v) {
     case n { Zero → good t (fun (c:b) { k (o.both hit c) t }) | S[m] →
       good t (fun (c:b) {
         let yes = o.both hit c;
         // after a point that is not seen, the search goes on
-        o.share (o.choose yes (o.num 1f32) (o.choose hit (o.num 0f32) (o.num 2f32))) (fun s {
-          o.share (o.choose (o.leq s (o.num 0.5f32)) (o.add t (o.num 0.001f32)) far) (fun next {
-            first_seen m o f good next far (fun (hit2:b) (u:v) {
+        w.share (o.choose yes (o.num 1f32) (o.choose hit (o.num 0f32) (o.num 2f32))) (fun s {
+          w.share (o.choose (o.leq s (o.num 0.5f32)) (o.add t (o.num 0.001f32)) far) (fun next {
+            first_seen m o w f good next far (fun (hit2:b) (u:v) {
               let first = o.both (o.leq (o.num 0.5f32) s) (o.leq s (o.num 1.5f32));
-              o.share (o.choose first (o.num 1f32) (o.choose (o.both (o.leq s (o.num 0.5f32)) hit2) (o.num 1f32) (o.num 0f32))) (fun h {
-                o.share (o.choose first t u) (fun t { k (o.leq (o.num 0.5f32) h) t }) }) }) }) }) }) } }) }
+              w.share (o.choose first (o.num 1f32) (o.choose (o.both (o.leq s (o.num 0.5f32)) hit2) (o.num 1f32) (o.num 0f32))) (fun h {
+                w.share (o.choose first t u) (fun t { k (o.leq (o.num 0.5f32) h) t }) }) }) }) }) }) } }) }
 
 // The same for a polynomial of degree 2 at most, which 3 values determine: a t² + b t + c. Both zeros are computed without a difference of near numbers.
 // When there is no zero, or only one, the other result is not a number between [near] and [far].
-val seen_quadric : ∀v b p, ops⟨v,b,p⟩ ⇒ smooth⟨v⟩ ⇒ (v ⇒ (b ⇒ p) ⇒ p) ⇒ v ⇒ v ⇒ (b ⇒ v ⇒ p) ⇒ p = fun o f good near far k {
+val seen_quadric : ∀v b p q, ops⟨v,b,p⟩ ⇒ steps⟨v,b,q⟩ ⇒ smooth⟨v⟩ ⇒ (v ⇒ (b ⇒ q) ⇒ q) ⇒ v ⇒ v ⇒ (b ⇒ v ⇒ q) ⇒ q = fun o e f good near far k {
   let v, b, p such that o : ops⟨v,b,p⟩; let zero = o.num 0f32; let half = o.num 0.5f32; let nothing = o.num 1000000f32;
-  f o.share zero (fun (c:v) (_:v) { f o.share (o.num 1f32) (fun (g:v) (_:v) { f o.share (o.num -1f32) (fun (h:v) (_:v) {
-  o.share (o.sub (o.mul half (o.add g h)) c) (fun a { o.share (o.mul half (o.sub g h)) (fun m {
-  o.share (o.sub (o.mul m m) (o.mul (o.num 4f32) (o.mul a c))) (fun d {
+  f e.share zero (fun (c:v) (_:v) { f e.share (o.num 1f32) (fun (g:v) (_:v) { f e.share (o.num -1f32) (fun (h:v) (_:v) {
+  e.share (o.sub (o.mul half (o.add g h)) c) (fun a { e.share (o.mul half (o.sub g h)) (fun m {
+  e.share (o.sub (o.mul m m) (o.mul (o.num 4f32) (o.mul a c))) (fun d {
   let real = o.leq zero d;
-  o.share (o.sqrt (o.choose real d zero)) (fun w {
-  o.share (o.mul (o.num -0.5f32) (o.add m (o.choose (o.leq zero m) w (o.sub zero w)))) (fun q {
-  let in_range : v ⇒ (v ⇒ p) ⇒ p = fun t next {
-    good t (fun (c:b) { o.share (o.choose (o.both (o.both real (o.both (o.leq near t) (o.leq t far))) c) t nothing) next }) };
-  o.share (o.div q a) (fun t { o.share (o.div c q) (fun u {
-  in_range t (fun t { in_range u (fun u { o.share (o.choose (o.leq t u) t u) (fun t { k (o.leq t far) t }) }) }) }) }) }) }) }) }) }) }) }) }) }
+  e.share (o.sqrt (o.choose real d zero)) (fun w {
+  e.share (o.mul (o.num -0.5f32) (o.add m (o.choose (o.leq zero m) w (o.sub zero w)))) (fun z {
+  let q such that k : b ⇒ v ⇒ q;
+  let in_range : v ⇒ (v ⇒ q) ⇒ q = fun t next {
+    good t (fun (c:b) { e.share (o.choose (o.both (o.both real (o.both (o.leq near t) (o.leq t far))) c) t nothing) next }) };
+  e.share (o.div z a) (fun t { e.share (o.div c z) (fun u {
+  in_range t (fun t { in_range u (fun u { e.share (o.choose (o.leq t u) t u) (fun t { k (o.leq t far) t }) }) }) }) }) }) }) }) }) }) }) }) }) }
 
 // The height that is seen is 45 degrees: the eye is at this distance, for a height of 2.
 val eye_distance : finite = 2.4142135f32
@@ -143,13 +144,22 @@ val with_ray : ∀v b p, ops⟨v,b,p⟩ ⇒ view⟨v⟩ ⇒ v ⇒ v ⇒ (ray⟨v
   o.share (largest enter (largest first (o.add (o.mul (o.sub o.behind (n 0.5f32)) (n 10f32)) (n 0.003f32)))) (fun start { o.share (o.div (o.sub w h) a) (fun stop {
   k { r = r, x = x, y = y, inside = inside, start = start, stop = stop } }) }) }) }) }) }) }) }) }) }) }) }) }) }
 // The first point of a surface that is seen on the ray, before [stop].
-val search_surface : ∀v b p, painted ⇒ ops⟨v,b,p⟩ ⇒ (uint64 ⇒ v) ⇒ view⟨v⟩ ⇒ ray⟨v,b⟩ ⇒ v ⇒ (b ⇒ v ⇒ p) ⇒ p = fun e o given u ray stop k {
+val search_surface : ∀v b p q, painted ⇒ ops⟨v,b,p⟩ ⇒ steps⟨v,b,q⟩ ⇒ (uint64 ⇒ v) ⇒ view⟨v⟩ ⇒ ray⟨v,b⟩ ⇒ v ⇒ (b ⇒ v ⇒ q) ⇒ q = fun e o w given u ray stop k {
   let v, b, p such that o : ops⟨v,b,p⟩; let zero = o.num 0f32; let r = ray.r;
   let f : smooth⟨v⟩ = fun share t k {
     let s = along_ray o u r ray.x ray.y t; let moving : v ⇒ v ⇒ dual⟨v⟩ = fun a d { { f = a, d = d } };
     value o given share e.shape (moving s.x r.x) (moving s.y r.y) (moving s.z r.z) (fun (r:dual⟨v⟩) { k r.f r.d }) };
-  let good : v ⇒ (b ⇒ p) ⇒ p = fun t k { all_negative o given e.bounds (along_ray o u r ray.x ray.y t) (o.leq zero zero) k };
-  if is_quadric e.shape { seen_quadric o f good ray.start stop k } else { first_seen (tries_for e.bounds) o f good ray.start stop k } }
+  let q such that k : b ⇒ v ⇒ q;
+  let good : v ⇒ (b ⇒ q) ⇒ q = fun t k { all_negative o w.share given e.bounds (along_ray o u r ray.x ray.y t) (o.leq zero zero) k };
+  if is_quadric e.shape { seen_quadric o w f good ray.start stop k } else { first_seen (tries_for e.bounds) o w f good ray.start stop k } }
+
+// Does the ray go near enough to the object, before the distance [best]? [i] is the number of the center and of the radius of a ball around it.
+val is_near : ∀v b p q, ops⟨v,b,p⟩ ⇒ sharing⟨v,q⟩ ⇒ (uint64 ⇒ v) ⇒ view⟨v⟩ ⇒ ray⟨v,b⟩ ⇒ v ⇒ uint64 ⇒ (b ⇒ q) ⇒ q = fun o share given u ray best i k {
+  let v, b, p such that o : ops⟨v,b,p⟩; let zero = o.num 0f32; let r = ray.r; let s = along_ray o u r ray.x ray.y zero;
+  let c : point3⟨v⟩ = { x = o.sub (given i) s.x, y = o.sub (given (i + 1u64)) s.y, z = o.sub (given (i + 2u64)) s.z };
+  share (inner o r r) (fun a { share (inner o c r) (fun b { share (o.sub (o.mul (given (i + 3u64)) (given (i + 3u64))) (inner o c c)) (fun d {
+    // the distance to the line, and then the first place where the line enters in the ball
+    share (o.add (o.mul d a) (o.mul b b)) (fun e { let before = o.sub b (o.mul best a); k (o.both (o.leq zero e) (o.leq (o.mul before (o.choose (o.leq zero before) before zero)) e)) }) }) }) }) }
 
 // All the surfaces in one shader: the numbers of a surface begin at [first].
 type surface_part = { painted : painted ; first : uint64 }
@@ -158,21 +168,34 @@ val from_first : ∀v, (uint64 ⇒ v) ⇒ surface_part ⇒ uint64 ⇒ v = fun va
 val rec search_all : ∀v b p, list⟨surface_part⟩ ⇒ ops⟨v,b,p⟩ ⇒ (uint64 ⇒ v) ⇒ view⟨v⟩ ⇒ ray⟨v,b⟩ ⇒ uint64 ⇒ v ⇒ v ⇒ (v ⇒ v ⇒ p) ⇒ p = fun l o variable u ray i best who k {
   let v, b, p such that o : ops⟨v,b,p⟩;
   case l { [] → k best who | e :: l →
-    search_surface e.painted o (from_first variable e) u ray best (fun (hit:b) (t:v) {
-      o.share (o.choose hit (o.num 1f32) (o.num 0f32)) (fun hit { let hit = o.leq (o.num 0.5f32) hit;
-      o.share (o.choose hit t best) (fun best { o.share (o.choose hit (o.num (whole_number (i + 1u64))) who) (fun who {
-        search_all l o variable u ray (i + 1u64) best who k }) }) }) }) } }
-val rec paint_one : ∀v b p, list⟨surface_part⟩ ⇒ ops⟨v,b,p⟩ ⇒ (uint64 ⇒ v) ⇒ view⟨v⟩ ⇒ ray⟨v,b⟩ ⇒ uint64 ⇒ v ⇒ v ⇒ p = fun l o variable u ray i t who {
+    let given = from_first variable e; let always = o.leq (o.num 0f32) (o.num 0f32);
+    let found : computed⟨v,b⟩ = fun w k {
+      search_surface e.painted o w given u ray best (fun (hit:b) (t:v) { w.share (o.choose hit (o.num 1f32) (o.num 0f32)) (fun hit {
+        let hit = o.leq (o.num 0.5f32) hit; k (o.choose hit t best) (o.choose hit (o.num (whole_number (i + 1u64))) who) }) }) };
+    let go : b ⇒ p = fun near { o.compute near best who found (fun best who { search_all l o variable u ray (i + 1u64) best who k }) };
+    case e.painted.around { None → go always | Some[a] → is_near o o.share given u ray best a go } } }
+// The surfaces as the leaves of a tree, where the numbers that are less than [from] are on the left: the card does not accept too many conditions
+// one in the other.
+type rec choice_tree = [ Leaf of surface_part ; Fork of { from : uint64 ; left : choice_tree ; right : choice_tree } ]
+type numbered = { tree : choice_tree ; first_number : uint64 }
+val rec leaves_of : list⟨surface_part⟩ ⇒ uint64 ⇒ list⟨numbered⟩ = fun l i { case l { [] → [] | e :: l → { tree = Leaf[e], first_number = i } :: leaves_of l (i + 1u64) } }
+val rec join_pairs : list⟨numbered⟩ ⇒ list⟨numbered⟩ = fun l {
+  case l { [] → [] | a :: l → case l { [] → a :: [] | b :: l →
+    { tree = Fork[{ from = b.first_number, left = a.tree, right = b.tree }], first_number = a.first_number } :: join_pairs l } } }
+val rec one_tree : nat ⇒ list⟨numbered⟩ ⇒ option⟨choice_tree⟩ = fun n l {
+  case l { [] → None | a :: m → case m { [] → Some[a.tree] | _ :: _ → case n { Zero → None | S[n] → one_tree n (join_pairs l) } } } }
+val rec paint_one : ∀v b p, choice_tree ⇒ ops⟨v,b,p⟩ ⇒ (uint64 ⇒ v) ⇒ view⟨v⟩ ⇒ point3⟨v⟩ ⇒ v ⇒ v ⇒ p = fun e o variable u s t who {
   let v, b, p such that o : ops⟨v,b,p⟩; let zero = o.num 0f32;
-  case l { [] → o.place (o.leq (o.num 1f32) zero) zero (o.rgb zero zero zero) | e :: l →
-    o.either (o.leq who (o.num (whole_number (i + 1u64))))
-      (fun _ { share_point o.share (along_ray o u ray.r ray.x ray.y t) (fun (s:point3⟨v⟩) { paint_at e.painted o (from_first variable e) u s (o.leq zero zero) t }) })
-      (fun _ { paint_one l o variable u ray (i + 1u64) t who }) } }
+  case e {
+    Leaf[e] → paint_at e.painted o (from_first variable e) u s (o.leq zero zero) t
+    Fork[f] → o.either (o.leq (o.num (whole_number f.from)) who) (fun _ { paint_one f.right o variable u s t who }) (fun _ { paint_one f.left o variable u s t who }) } }
 val surfaces : list⟨surface_part⟩ ⇒ ∀v b p, ops⟨v,b,p⟩ ⇒ list⟨v⟩ ⇒ v ⇒ v ⇒ p = fun e o l x y {
   let v, b, p such that o : ops⟨v,b,p⟩; let zero = o.num 0f32;
   let variable : uint64 ⇒ v = number_at zero l; let u : view⟨v⟩ = view_from variable;
   let nothing = fun _ { o.place (o.leq (o.num 1f32) zero) zero (o.rgb zero zero zero) };
   with_ray o u x y (fun (ray:ray⟨v,b⟩) {
     o.either (o.both ray.inside (o.leq ray.start ray.stop))
-      (fun _ { search_all e o variable u ray 0u64 ray.stop zero (fun (t:v) (who:v) { o.either (o.leq (o.num 0.5f32) who) (fun _ { paint_one e o variable u ray 0u64 t who }) nothing }) })
+      (fun _ { search_all e o variable u ray 0u64 ray.stop zero (fun (t:v) (who:v) { o.either (o.leq (o.num 0.5f32) who) (fun _ {
+        share_point o.share (along_ray o u ray.r ray.x ray.y t) (fun (s:point3⟨v⟩) {
+          case one_tree (length e) (leaves_of e 1u64) { None → nothing {} | Some[tree] → paint_one tree o variable u s t who } }) }) nothing }) })
       nothing }) }

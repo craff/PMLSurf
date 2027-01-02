@@ -77,5 +77,6 @@ changes only when the scene changes: the view, the time, the colors and all the 
 The picture is cut in squares: behind a transparent object, and with 4 points for each pixel (only where the colors change), a square
 is drawn only if there is something to see.
 
-**Next**, proposed by the author: with many small objects, a quadtree. Each square would know which objects can be there, from the box of each object, and
-the shader would only search these ones.
+A point or a segment has a ball around it, whose center and radius are variables: the shader only searches it if the ray goes through the ball, in
+front of the best surface before. With 121 objects, the picture is 3.6 times faster. For many more objects, the author proposes a quadtree: each square
+would know which objects can be there.

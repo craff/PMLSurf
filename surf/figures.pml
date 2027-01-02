@@ -15,7 +15,9 @@ include surf.term
 // behind it.
 type color3 = { red : term ; green : term ; blue : term }
 type curve = { function : term ; color : color3 ; width : term }
-type figure = { name : chars ; function : term ; bounds : list⟨term⟩ ; color : color3 ; back : color3 ; opacity : option⟨term⟩ ; curves : list⟨curve⟩ }
+// A ball that has all of a figure.
+type ball_around = { x : term ; y : term ; z : term ; radius : term }
+type figure = { name : chars ; function : term ; bounds : list⟨term⟩ ; color : color3 ; back : color3 ; opacity : option⟨term⟩ ; curves : list⟨curve⟩ ; around : option⟨ball_around⟩ }
 type text_label = { text : chars ; x : term ; y : term ; z : term }
 type mistake = { reason : str ; name : chars }
 // The last definitions and figures are at the beginning.
@@ -38,8 +40,9 @@ val ball_of : point_of_terms ⇒ term ⇒ term = fun p r { let u = from_to p her
 val radius_at : term ⇒ point_of_terms ⇒ term = fun size p {
   let m : uint64 ⇒ term ⇒ term = fun i a { times_of Camera[i] a };
   times_of (times_of Constant[0.5f64] size) (plus_of (plus_of (plus_of Camera[0u64] (m 1u64 p.x)) (m 2u64 p.y)) (m 3u64 p.z)) }
-val plain_figure : chars ⇒ term ⇒ list⟨term⟩ ⇒ color3 ⇒ figure = fun n t b c { { name = n, function = t, bounds = b, color = c, back = c, opacity = None, curves = [] } }
-val dot_figure : chars ⇒ point_of_terms ⇒ term ⇒ color3 ⇒ figure = fun n p size c { plain_figure n (ball_of p (radius_at size p)) [] c }
+val plain_figure : chars ⇒ term ⇒ list⟨term⟩ ⇒ color3 ⇒ figure = fun n t b c { { name = n, function = t, bounds = b, color = c, back = c, opacity = None, curves = [], around = None } }
+val dot_figure : chars ⇒ point_of_terms ⇒ term ⇒ color3 ⇒ figure = fun n p size c {
+  let r = radius_at size p; { (plain_figure n (ball_of p r) [] c : figure) with around = Some[{ x = p.x, y = p.y, z = p.z, radius = r }] } }
 // A segment from [p] to [q] is a cone, and a ball at each end: it has the same size everywhere on the screen.
 // The function is the square of the distance to the line minus the one of the radius, times the one of the length.
 val bar_of : chars ⇒ point_of_terms ⇒ point_of_terms ⇒ term ⇒ color3 ⇒ list⟨figure⟩ = fun n p q size c {
@@ -47,7 +50,10 @@ val bar_of : chars ⇒ point_of_terms ⇒ point_of_terms ⇒ term ⇒ color3 ⇒
   let first = radius_at size p; let last = radius_at size q; let length = Apply[{ function = Root, argument = k }];
   let radius = plus_of (times_of first length) (times_of m Over[{ left = minus_of last first, right = length }]);
   let cone = minus_of (minus_of (times_of k (inner_of v v)) (times_of m m)) (times_of radius radius);
-  plain_figure n cone (minus_of Constant[0f64] m :: minus_of m k :: []) c :: dot_figure [] p size c :: dot_figure [] q size c :: [] }
+  let half = fun a b { times_of Constant[0.5f64] (plus_of a b) };
+  let around : ball_around = { x = half p.x q.x, y = half p.y q.y, z = half p.z q.z, radius = half length (plus_of (plus_of first last) (plus_of first last)) };
+  let bar : figure = { (plain_figure n cone (minus_of Constant[0f64] m :: minus_of m k :: []) c : figure) with around = Some[around] };
+  bar :: dot_figure [] p size c :: dot_figure [] q size c :: [] }
 
 //// The parts of a declaration //////////////////////////////////////////////
 
@@ -121,7 +127,7 @@ val add_surface : scene_state ⇒ declared ⇒ outcome = fun s d {
     case color_property k l "color" (rgb_of 0.95f64 0.65f64 0.2f64) { Bad[b] → Bad[b] | Fine[c] →
       case color_property k l "back" (rgb_of 0.3f64 0.6f64 0.95f64) { Bad[b] → Bad[b] | Fine[back] →
         case terms_property k l "bound" { Bad[b] → Bad[b] | Fine[g] → case opacity_property k l { Bad[b] → Bad[b] | Fine[opacity] →
-          Fine[with_figures s ({ name = n, function = t, bounds = g, color = c, back = back, opacity = opacity, curves = [] } :: []) []] } } } } } } }
+          Fine[with_figures s ({ name = n, function = t, bounds = g, color = c, back = back, opacity = opacity, curves = [], around = None } :: []) []] } } } } } } }
 val add_point : scene_state ⇒ declared ⇒ outcome = fun s d {
   let k = s.definitions; let l = d.properties;
   case simple_name d.header { Bad[b] → Bad[b] | Fine[n] → case three_terms k d.value { Bad[b] → Bad[b] | Fine[p] →
@@ -130,11 +136,12 @@ val add_point : scene_state ⇒ declared ⇒ outcome = fun s d {
         Fine[with_figures s (dot_figure n p r c :: []) (label_at (text_property l "legend") p)] } } } } }
 val add_segment : scene_state ⇒ declared ⇒ outcome = fun s d {
   let k = s.definitions; let l = d.properties;
-  case simple_name d.header { Bad[b] → Bad[b] | Fine[n] → case parts_of d.value [] { [] → bad "two points are expected" [] | e :: m →
-    case m { [] → bad "two points are expected" [] | f :: _ →
-      case three_terms k e { Bad[b] → Bad[b] | Fine[p] → case three_terms k f { Bad[b] → Bad[b] | Fine[q] →
+  // the parentheses around each point are not in the expression: (p, q) is a pair, also if p is (a, b, c)
+  case simple_name d.header { Bad[b] → Bad[b] | Fine[n] → case d.value { Several[m] →
+      case three_terms k m.left { Bad[b] → Bad[b] | Fine[p] → case three_terms k m.right { Bad[b] → Bad[b] | Fine[q] →
         case color_property k l "color" (rgb_of 0.7f64 0.7f64 0.75f64) { Bad[b] → Bad[b] | Fine[c] →
-          case number_property k l "size" 4f64 { Bad[b] → Bad[b] | Fine[r] → Fine[with_figures s (bar_of n p q r c) []] } } } } } } } }
+          case number_property k l "size" 4f64 { Bad[b] → Bad[b] | Fine[r] → Fine[with_figures s (bar_of n p q r c) []] } } } }
+    | _ → bad "two points are expected" [] } } }
 val add_axes : scene_state ⇒ declared ⇒ outcome = fun s d {
   let zero = Constant[0f64]; let o : point_of_terms = { x = zero, y = zero, z = zero };
   case one_term s.definitions d.value { Bad[b] → Bad[b] | Fine[t] →
@@ -145,7 +152,7 @@ val add_axes : scene_state ⇒ declared ⇒ outcome = fun s d {
 // A curve is on the surface that has the name [n].
 val rec put_curve : list⟨figure⟩ ⇒ chars ⇒ curve ⇒ option⟨list⟨figure⟩⟩ = fun l n c {
   case l { [] → None | f :: l →
-    if same_chars f.name n { Some[{ name = f.name, function = f.function, bounds = f.bounds, color = f.color, back = f.back, opacity = f.opacity, curves = c :: f.curves } :: l] }
+    if same_chars f.name n { Some[{ name = f.name, function = f.function, bounds = f.bounds, color = f.color, back = f.back, opacity = f.opacity, curves = c :: f.curves, around = None } :: l] }
     else { case put_curve l n c { None → None | Some[m] → Some[f :: m] } } } }
 val add_curve : scene_state ⇒ declared ⇒ outcome = fun s d {
   let k = s.definitions; let l = d.properties;
