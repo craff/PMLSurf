@@ -74,3 +74,7 @@ val text_law : ∀m∈meaning, can_write m ⇒ meaning_of (text_for m) ≡ Under
 // The text is the one of the user, or the one that the program writes.
 type declaration = ∃t m, { text : t∈chars ; meaning : m∈(meaning | meaning_of t ≡ Understood[m]) }
 val written : ∀m∈meaning, can_write m ⇒ declaration = fun m _ { use text_law m {}; { text = text_for m, meaning = m } }
+
+// The same after a text without tokens, which is kept: the comments and the spaces of the user.
+val written_after : ∀p∈chars, ∀m∈meaning, is_silent p ⇒ can_write m ⇒ declaration = fun p m _ _ {
+  let t = text_for m; use text_law m {}; use silent_law p t {}; { text = app p t, meaning = m } }

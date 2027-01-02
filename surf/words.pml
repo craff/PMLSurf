@@ -50,7 +50,7 @@ val spaced : char ⇒ chars = fun c { ' ' :: c :: ' ' :: [] }
 val spell_token : token ⇒ chars = fun t {
   case t {
     Digits[a] → a | Name[a] → a | Quoted[a] → '"' :: app a ('"' :: []) | Plus → spaced '+' | Minus → spaced '-' | Star → spaced '*' | Slash → spaced '/'
-    Hat → '^' :: [] | Comma → ',' :: ' ' :: [] | Open → '(' :: [] | Close → ')' :: [] | Equal → spaced '=' | End → ';' :: '\n' :: []
+    Hat → '^' :: [] | Comma → ',' :: ' ' :: [] | Open → '(' :: [] | Close → ')' :: [] | Equal → spaced '=' | End → ';' :: []
     Left_brace → spaced '{' | Right_brace → spaced '}' | Unknown → '?' :: [] } }
 val is_word : token ⇒ bool = fun t { case t { Digits[_] → true | Name[_] → true | _ → false } }
 val begins_word : list⟨token⟩ ⇒ bool = fun l { case l { [] → false | t :: _ → is_word t } }
@@ -113,3 +113,19 @@ val rec spell_law : ∀l∈list⟨token⟩, all_correct l ⇒ tokens_of (spell l
         let x = '"' :: m; use quotes_law [] a x {}; use app_asso a ('"' :: []) m; let y = app a x; qed
       Plus → qed | Minus → qed | Star → qed | Slash → qed | Hat → qed | Comma → qed | Open → qed | Close → qed | Equal → qed | End → qed
       Left_brace → qed | Right_brace → qed | Unknown → qed } } }
+
+//// What is before the first token //////////////////////////////////////////
+
+// Is there no token in [p], and is its last word finished? [w] is the word before it.
+val rec is_silent_from : word ⇒ chars ⇒ bool = fun w p {
+  case p {
+    []     → case w { Nothing → true | _ → false }
+    c :: p → let r = next_char w c; case r.tokens { [] → is_silent_from r.word p | _ :: _ → false } } }
+val is_silent : chars ⇒ bool = is_silent_from Nothing
+val rec silent_from_law : ∀w∈word, ∀p l∈chars, is_silent_from w p ⇒ tokens_from w (app p l) ≡ tokens_from Nothing l = fun w p l _ {
+  case p {
+    []     → case w { Nothing → qed | In_digits[_] → qed | In_name[_] → qed | In_quotes[_] → qed | In_comment → qed }
+    c :: q → let r = next_char w c; let m = app q l;
+      case r.tokens { [] → use silent_from_law r.word q l {}; let u = tokens_from r.word m; qed | _ :: _ → qed } } }
+// The comments before a declaration do not change its tokens.
+val silent_law : ∀p l∈chars, is_silent p ⇒ tokens_of (app p l) ≡ tokens_of l = fun p l _ { silent_from_law Nothing p l {} }

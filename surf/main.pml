@@ -22,6 +22,8 @@ include lib.drawing
 include lib.control
 include lib.scroll
 include lib.field
+include lib.dialog
+include lib.file_dialog
 include lib.app
 include surf.expression
 include surf.term
@@ -30,6 +32,7 @@ include surf.figures
 include surf.declaration
 include surf.file
 include surf.paint
+include surf.change
 
 type vector = { x : float32 ; y : float32 ; z : float32 }
 val dot : vector ⇒ vector ⇒ float32 = fun u v { u.x *ᶠ₃₂ v.x +ᶠ₃₂ u.y *ᶠ₃₂ v.y +ᶠ₃₂ u.z *ᶠ₃₂ v.z }
@@ -46,10 +49,13 @@ val turn : view⟨float32⟩ ⇒ uint64 ⇒ uint64 ⇒ view⟨float32⟩ = fun v
   { a1 = a.x, a2 = a.y, a3 = a.z, b1 = b.x, b2 = b.y, b3 = b.z, c1 = c.x, c2 = c.y, c3 = c.z, far = v.far, wide = v.wide } }
 
 
+// What is being asked to the user, or to the system.
+type work = [ No_work ; Choose_read ; Choose_write ; Reading of str ; Writing of str ]
 // The scene is always the one of the texts. The time goes from 0 to 2π, and starts again.
-type state = { items : document ; scene : scene_state ; chosen : uint64 ; view : view⟨float32⟩ ; time : float64 ; paused : bool ; speed : float64 }
+type state = { items : document ; scene : scene_state ; chosen : uint64 ; view : view⟨float32⟩ ; time : float64 ; paused : bool ; speed : float64
+             ; browser : browser ; work : work ; report : str }
 type message = [ Write of str ; Choose of uint64 ; Turn of { right : uint64 ; down : uint64 } ; Stop ; Nearer ; Farther ; Tick of uint64 ; Go of uint64 ; Pause
-               ; Slower ; Faster ]
+               ; Slower ; Faster ; Color of percents ; Open ; Save ; Browse of browse ; Was_read of str ; Was_written ; Failed ]
 
 //// Declarations ////////////////////////////////////////////////////////////
 
@@ -65,19 +71,30 @@ val rec change_item : document ⇒ uint64 ⇒ str ⇒ document = fun d i s {
   case d { [] → [] | x :: d →
     if i =? 0u64 { let p = last_line [] [] (text_of_item x); item_of (put_before p.before (to_chars s)) :: d } else { x :: change_item d (i - 1u64) s } } }
 
+// The declaration number [i] has this color. Its text is written again, and the other texts stay as they are.
+val rec color_item : document ⇒ uint64 ⇒ percents ⇒ document = fun d i c {
+  case d { [] → [] | x :: d →
+    if i =? 0u64 { case x { Other[_] → x :: d | Good[r] → Good[colored_as r (to_chars "color") c.red c.green c.blue] :: d } }
+    else { x :: color_item d (i - 1u64) c } } }
+
 //// What each message does //////////////////////////////////////////////////
 
 val with_view : state ⇒ view⟨float32⟩ ⇒ state = fun s v {
-  { items = s.items, scene = s.scene, chosen = s.chosen, view = v, time = s.time, paused = s.paused, speed = s.speed } }
+  { items = s.items, scene = s.scene, chosen = s.chosen, view = v, time = s.time, paused = s.paused, speed = s.speed, browser = s.browser, work = s.work, report = s.report } }
 val with_time : state ⇒ float64 ⇒ bool ⇒ float64 ⇒ state = fun s t paused speed {
-  { items = s.items, scene = s.scene, chosen = s.chosen, view = s.view, time = t, paused = paused, speed = speed } }
+  { items = s.items, scene = s.scene, chosen = s.chosen, view = s.view, time = t, paused = paused, speed = speed, browser = s.browser, work = s.work, report = s.report } }
 val resize : view⟨float32⟩ ⇒ float32 ⇒ view⟨float32⟩ = fun v k { { (v : view⟨float32⟩) with far = v.far *ᶠ₃₂ k } }
 val in_turn : float64 ⇒ float64 = fun x { if x <ᶠ 6.283185307179586f64 { x } else { x -ᶠ 6.283185307179586f64 } }
-val step : message ⇒ state ⇒ state = fun m s {
+val with_items : state ⇒ document ⇒ state = fun s d {
+  { items = d, scene = scene_from empty_scene d, chosen = s.chosen, view = s.view, time = s.time, paused = s.paused, speed = s.speed, browser = s.browser, work = s.work, report = "" } }
+val with_work : state ⇒ browser ⇒ work ⇒ str ⇒ state = fun s b w r {
+  { items = s.items, scene = s.scene, chosen = s.chosen, view = s.view, time = s.time, paused = s.paused, speed = s.speed, browser = b, work = w, report = r } }
+// Closed: otherwise the checker unfolds all that it uses in the record of the program, and needs 5 GB. A proof about it can open it.
+val close step : message ⇒ state ⇒ state = fun m s {
   case m {
-    Write[t]  → let d = change_item s.items s.chosen t;
-                { items = d, scene = scene_from empty_scene d, chosen = s.chosen, view = s.view, time = s.time, paused = s.paused, speed = s.speed }
-    Choose[i] → { items = s.items, scene = s.scene, chosen = i, view = s.view, time = s.time, paused = s.paused, speed = s.speed }
+    Write[t]  → with_items s (change_item s.items s.chosen t)
+    Color[c]  → with_items s (color_item s.items s.chosen c)
+    Choose[i] → { items = s.items, scene = s.scene, chosen = i, view = s.view, time = s.time, paused = s.paused, speed = s.speed, browser = s.browser, work = s.work, report = s.report }
     Turn[r]   → with_view s (turn s.view r.right r.down)
     Stop      → s
     Nearer    → with_view s (resize s.view 0.8f32)
@@ -86,7 +103,28 @@ val step : message ⇒ state ⇒ state = fun m s {
     Go[n]     → with_time s (f64_of_u64 n *ᶠ 0.01f64) s.paused s.speed
     Pause     → with_time s s.time (not s.paused) s.speed
     Slower    → with_time s s.time s.paused (s.speed *ᶠ 0.7f64)
-    Faster    → with_time s s.time s.paused (s.speed *ᶠ 1.4f64) } }
+    Faster    → with_time s s.time s.paused (s.speed *ᶠ 1.4f64)
+    Open      → with_work s (new_browser s.browser.directory s.browser.file) Choose_read ""
+    Save      → with_work s (new_browser s.browser.directory s.browser.file) Choose_write ""
+    Was_read[t] → let s = with_items s (open_text (to_chars t)); with_work s s.browser No_work "The file is read."
+    Was_written → with_work s s.browser No_work "The file is written."
+    Failed    → with_work s s.browser No_work "The system refuses this file."
+    Browse[b] →
+      case b {
+        Cancel → with_work s s.browser No_work ""
+        Accept → case s.work { Choose_read → with_work s s.browser Reading[path_of s.browser] "" | Choose_write → with_work s s.browser Writing[path_of s.browser] "" | _ → s }
+        _      → with_work s (browse_step b s.browser) s.work "" } } }
+
+// A file always receives all the texts, one after the other: [file_law] says that it is read again as the same scene.
+val perform : state ⇒ꜝ list⟨message⟩ = fun s {
+  case s.work {
+    Reading[p] → try fail { let t = read_file p fail; Was_read[t] :: [] } with _ { Failed :: [] }
+    Writing[p] → try fail { write_file p (of_chars (text_of s.items)) fail; Was_written :: [] } with _ { Failed :: [] }
+    No_work    → []
+    _          → if s.browser.to_read { Browse[Names[read_names s.browser.directory]] :: [] } else { [] } } }
+val is_wanted : state ⇒ bool = fun s {
+  case s.work { Reading[_] → true | Writing[_] → true | No_work → false | _ → s.browser.to_read } }
+val is_choosing : state ⇒ bool = fun s { case s.work { Choose_read → true | Choose_write → true | _ → false } }
 
 //// The window //////////////////////////////////////////////////////////////
 
@@ -111,7 +149,7 @@ val choose_message : uint64 ⇒ message = fun n { Choose[n] }
 val go_message : uint64 ⇒ message = fun n { Go[n] }
 val small_button : str ⇒ message ⇒ control⟨held,message⟩ = fun s m { button s m }
 val mistakes_of : state ⇒ str = fun s {
-  case s.scene.mistakes { [] → "" | m :: _ → concat (m.reason :: " " :: of_chars m.name :: []) } }
+  case s.scene.mistakes { [] → s.report | m :: _ → concat (m.reason :: " " :: of_chars m.name :: []) } }
 // The parts of the window: the type of each one says what it remembers.
 val picture_part : state ⇒ control⟨both⟨grip,{}⟩,message⟩ = fun s {
   labelled (fun t (b:box) clip { draw_labels t (view_for s b.width b.height) s.time b clip s.scene.labels })
@@ -127,20 +165,37 @@ type text_state = both⟨both⟨rail,{}⟩,both⟨writing,{}⟩⟩
 val text_part : state ⇒ control⟨text_state,message⟩ = fun s {
   above (scrollable 110u64 (list_box (map line_of_item s.items) s.chosen choose_message))
     (above (field 60u64 (line_of_item (nth_item s.items s.chosen)) write_message) (label (mistakes_of s))) }
-type window_state = both⟨both⟨grip,{}⟩,both⟨time_state,text_state⟩⟩
-val window_of : state ⇒ control⟨window_state,message⟩ = fun s { margin 10u64 (above (picture_part s) (above (time_part s) (text_part s))) }
+// The color of the declaration that is chosen.
+type color_state = both⟨gripped,both⟨gripped,gripped⟩⟩
+val color_slider : uint64 ⇒ (uint64 ⇒ percents) ⇒ control⟨gripped,message⟩ = fun n f { slider 100u64 n (fun k { Color[f k] }) }
+val color_part : state ⇒ control⟨color_state,message⟩ = fun s {
+  let c : percents =
+    case nth_item s.items s.chosen { Other[_] → { red = 0u64, green = 0u64, blue = 0u64 } | Good[d] → color_of_declaration s.scene.definitions s.time d };
+  beside (color_slider c.red (fun k { { red = k, green = c.green, blue = c.blue } }))
+    (beside (color_slider c.green (fun k { { red = c.red, green = k, blue = c.blue } })) (color_slider c.blue (fun k { { red = c.red, green = c.green, blue = k } }))) }
+type file_state = both⟨held,both⟨held,color_state⟩⟩
+val file_part : state ⇒ control⟨file_state,message⟩ = fun s { beside (small_button "Open" Open) (beside (small_button "Write" Save) (color_part s)) }
+type scene_part = both⟨both⟨grip,{}⟩,both⟨time_state,both⟨file_state,text_state⟩⟩⟩
+type window_state = both⟨scene_part,browser_state⟩
+val scene_window : state ⇒ control⟨scene_part,message⟩ = fun s {
+  margin 10u64 (above (picture_part s) (above (time_part s) (above (file_part s) (text_part s)))) }
+val browse_message : browse ⇒ message = fun b { Browse[b] }
+val window_of : state ⇒ control⟨window_state,message⟩ = fun s {
+  with_dialog (is_choosing s) (file_dialog (case s.work { Choose_read → "Open" | _ → "Write" }) s.browser browse_message) (scene_window s) }
 
-val program_of : str ⇒ app⟨state,message⟩ = fun text {
+val program_of : str ⇒ str ⇒ app⟨state,message⟩ = fun name text {
   let d = open_text (to_chars text);
   let front : view⟨float32⟩ = { a1 = 1f32, a2 = 0f32, a3 = 0f32, b1 = 0f32, b2 = 1f32, b3 = 0f32, c1 = 0f32, c2 = 0f32, c3 = 1f32, far = 2f32, wide = 1f32 };
-  { start = { items = d, scene = scene_from empty_scene d, chosen = 0u64, view = turn (turn front 40u64 0u64) 0u64 30u64, time = 0f64, paused = false, speed = 1f64 }
-  , step = step, finished = fun _ { false }, clock = { running = fun s { not s.paused }, tick = fun n { Tick[n] :: [] } }
+  { start = { items = d, scene = scene_from empty_scene d, chosen = 0u64, view = turn (turn front 40u64 0u64) 0u64 30u64, time = 0f64, paused = false, speed = 1f64
+            , browser = browser_at name, work = No_work, report = "" }
+  , step = step, finished = fun _ { false }, clock = { running = fun s { not s.paused }, tick = fun n { Tick[n] :: [] } }, effects = { wanted = is_wanted, perform = perform }
   , view = window_of } }
 
 val first_text : str = "let a = 0.5 + 0.3 * sin(time);\nsurface s = x^2 + y^2 - z^2 - a;\ncurve c = z, on = s;\naxes l = 1.5;\n"
 // The file is the value of the variable SCENE.
 val main : {} =
   try fail {
-    let text : str = case variable "SCENE" { None → first_text | Some[n] → read_file n fail };
-    run_app (program_of text) "PMLSurf" 760u64 760u64 fail
+    let name : str = case variable "SCENE" { None → "" | Some[n] → n };
+    let text : str = if length name =? 0u64 { first_text } else { read_file name fail };
+    run_app (program_of (if length name =? 0u64 { "scene.surf" } else { name }) text) "PMLSurf" 760u64 800u64 fail
   } with e { print_str (error_name e); print "\n" }
