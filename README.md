@@ -19,7 +19,7 @@ make                                # pmlsurf
 ./pmlsurf --help                    # the size of the window, the time, its speed…
 ```
 
-F12 shows what draws (X11 or Wayland, the card) and the number of pictures per second. Without installing PML:
+F9 saves the picture in a file, and F12 shows what draws (X11 or Wayland, the card) and the number of pictures per second. Without installing PML:
 `make PML=../pml/_build/default/src/pml.exe PML_PATH=../pml`.
 
 ```
