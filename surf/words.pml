@@ -47,16 +47,21 @@ val tokens_of : chars ⇒ list⟨token⟩ = fun l { tokens_from Nothing l }
 //// Writing /////////////////////////////////////////////////////////////////
 
 val spaced : char ⇒ chars = fun c { ' ' :: c :: ' ' :: [] }
-val spell_token : token ⇒ chars = fun t {
+// Is a minus after this token a difference?
+val ends_value : token ⇒ bool = fun t { case t { Digits[_] → true | Name[_] → true | Quoted[_] → true | Close → true | _ → false } }
+// [value] says if the token before ends a value.
+val spell_token : bool ⇒ token ⇒ chars = fun value t {
   case t {
-    Digits[a] → a | Name[a] → a | Quoted[a] → '"' :: app a ('"' :: []) | Plus → spaced '+' | Minus → spaced '-' | Star → spaced '*' | Slash → spaced '/'
+    Digits[a] → a | Name[a] → a | Quoted[a] → '"' :: app a ('"' :: []) | Plus → spaced '+' | Minus → if value { spaced '-' } else { '-' :: [] } | Star → spaced '*' | Slash → spaced '/'
     Hat → '^' :: [] | Comma → ',' :: ' ' :: [] | Open → '(' :: [] | Close → ')' :: [] | Equal → spaced '=' | End → ';' :: []
     Left_brace → spaced '{' | Right_brace → spaced '}' | Unknown → '?' :: [] } }
 val is_word : token ⇒ bool = fun t { case t { Digits[_] → true | Name[_] → true | _ → false } }
 val begins_word : list⟨token⟩ ⇒ bool = fun l { case l { [] → false | t :: _ → is_word t } }
 // Two words that follow each other need a space.
-val rec spell : list⟨token⟩ ⇒ chars = fun l {
-  case l { [] → [] | t :: l → app (spell_token t) (if is_word t && begins_word l { ' ' :: spell l } else { spell l }) } }
+val rec spell_after : bool ⇒ list⟨token⟩ ⇒ chars = fun value l {
+  case l { [] → [] | t :: l →
+    let m = spell_after (ends_value t) l; app (spell_token value t) (if is_word t && begins_word l { ' ' :: m } else { m }) } }
+val spell : list⟨token⟩ ⇒ chars = spell_after false
 
 //// The proof ///////////////////////////////////////////////////////////////
 
@@ -89,20 +94,20 @@ val digits_end : ∀a l∈chars, quiet l ⇒ tokens_from In_digits[a] l ≡ Digi
 val name_end : ∀a l∈chars, quiet l ⇒ tokens_from In_name[a] l ≡ Name[a] :: tokens_from Nothing l = fun a l _ {
   case l { [] → qed | c :: k → if in_name c { if in_digits c { ✂ } else { ✂ } } else { let r = start c; let u = tokens_from r.word k; let v = app r.tokens u; qed } } }
 // What is after a token in a text.
-val rest_of : token ⇒ list⟨token⟩ ⇒ chars = fun t l { if is_word t && begins_word l { ' ' :: spell l } else { spell l } }
+val rest_of : token ⇒ list⟨token⟩ ⇒ chars = fun t l { let m = spell_after (ends_value t) l; if is_word t && begins_word l { ' ' :: m } else { m } }
 val quiet_law : ∀t∈token, ∀l∈list⟨token⟩, is_word t ⇒ quiet (rest_of t l) = fun t l _ {
   case l { [] → qed | u :: k →
-    let m = rest_of u k;
+    let value = ends_value t; let m = rest_of u k;
     case u {
-      Digits[_] → let n = spell l; qed | Name[_] → let n = spell l; qed
+      Digits[_] → let n = spell_after value l; qed | Name[_] → let n = spell_after value l; qed
       Quoted[a] → let n = app a ('"' :: []); let n = app n m; qed
-      Plus → qed | Minus → qed | Star → qed | Slash → qed | Hat → qed | Comma → qed | Open → qed | Close → qed | Equal → qed | End → qed
+      Plus → qed | Minus → if value { qed } else { qed } | Star → qed | Slash → qed | Hat → qed | Comma → qed | Open → qed | Close → qed | Equal → qed | End → qed
       Left_brace → qed | Right_brace → qed | Unknown → qed } } }
 
 // The text of some tokens gives the same tokens again.
-val rec spell_law : ∀l∈list⟨token⟩, all_correct l ⇒ tokens_of (spell l) ≡ l = fun l _ {
+val rec spell_after_law : ∀value∈bool, ∀l∈list⟨token⟩, all_correct l ⇒ tokens_of (spell_after value l) ≡ l = fun value l _ {
   case l { [] → qed | t :: k →
-    use spell_law k {}; let m = rest_of t k; let n = spell k; let u = tokens_from Nothing n;
+    let ends = ends_value t; use spell_after_law ends k {}; let m = rest_of t k; let n = spell_after ends k; let u = tokens_from Nothing n;
     let same : tokens_from Nothing m ≡ k = if is_word t { if begins_word k { qed } else { qed } } else { qed };
     case t {
       Digits[a] → case a { [] → ✂ | c :: d →
@@ -111,8 +116,9 @@ val rec spell_law : ∀l∈list⟨token⟩, all_correct l ⇒ tokens_of (spell l
         if in_digits c { ✂ } else { if is_first c { use quiet_law t k {}; use name_chars_law (c :: []) d m {}; use name_end a m {}; let x = app d m; qed } else { ✂ } } }
       Quoted[a] →
         let x = '"' :: m; use quotes_law [] a x {}; use app_asso a ('"' :: []) m; let y = app a x; qed
-      Plus → qed | Minus → qed | Star → qed | Slash → qed | Hat → qed | Comma → qed | Open → qed | Close → qed | Equal → qed | End → qed
+      Plus → qed | Minus → if value { qed } else { qed } | Star → qed | Slash → qed | Hat → qed | Comma → qed | Open → qed | Close → qed | Equal → qed | End → qed
       Left_brace → qed | Right_brace → qed | Unknown → ✂ } } }
+val spell_law : ∀l∈list⟨token⟩, all_correct l ⇒ tokens_of (spell l) ≡ l = fun l _ { spell_after_law false l {} }
 
 //// What is before the first token //////////////////////////////////////////
 
