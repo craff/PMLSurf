@@ -167,7 +167,7 @@ val rec draw_labels : theme ⇒ view⟨float32⟩ ⇒ float64 ⇒ box ⇒ box �
     let f = fun x { f32_of_f64 (value_at (at_time time) x) }; let p = on_screen v b { x = f k.x, y = f k.y, z = f k.z };
     drawn (common clip b) Text[{ left = p.x + 7u64, top = p.y - 22u64, face = t.bold, text = of_chars k.text, color = t.ink }] :: draw_labels t v time b clip l } }
 val labelled : ∀s m, (theme ⇒ box ⇒ box ⇒ list⟨drawing⟩) ⇒ control⟨s,m⟩ ⇒ control⟨s,m⟩ = fun f c {
-  { start = c.start, width = c.width, height = c.height, react = c.react, draw = fun t b clip s { put_before (c.draw t b clip s) (f t b clip) } } }
+  { start = c.start, writes = c.writes, width = c.width, height = c.height, react = c.react, draw = fun t b clip s { put_before (c.draw t b clip s) (f t b clip) } } }
 
 val view_for : state ⇒ uint64 ⇒ uint64 ⇒ view⟨float32⟩ = fun s w h {
   { (s.view : view⟨float32⟩) with wide = if h =? 0u64 { 1f32 } else { f32_of_u64 w /ᶠ₃₂ f32_of_u64 h }, tall = if h =? 0u64 { 1f32 } else { f32_of_u64 h } } }
