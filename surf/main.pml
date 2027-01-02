@@ -214,11 +214,11 @@ val size_slider : state ⇒ control⟨gripped,message⟩ = fun s {
   let most = case nth_item s.items s.chosen { Other[_] → 30u64 | Good[d] → greatest_size d.meaning.kind }; slider most n thick_message }
 type file_state = both⟨held,both⟨held,both⟨color_state,gripped⟩⟩⟩
 val file_part : state ⇒ control⟨file_state,message⟩ = fun s { beside (small_button "Open" Open) (beside (small_button "Write" Save) (beside (color_part s) (size_slider s))) }
-type scene_part = split_state⟨both⟨grip,{}⟩,both⟨time_state,both⟨file_state,text_state⟩⟩⟩
+type scene_part = both⟨hiding,split_state⟨both⟨grip,{}⟩,both⟨time_state,both⟨file_state,text_state⟩⟩⟩⟩
 type window_state = both⟨both⟨scene_part,browser_state⟩,asked⟩
 // These two are closed for the same reason as [step].
 val close scene_window : state ⇒ control⟨scene_part,message⟩ = fun s {
-  margin 10u64 (split_above (picture_part s) (above (time_part s) (above (file_part s) (text_part s)))) }
+  hide_second (picture_part s) (margin 10u64 (split_above (picture_part s) (above (time_part s) (above (file_part s) (text_part s))))) }
 val browse_message : browse ⇒ message = fun b { Browse[b] }
 val close overwrite : control⟨asked,message⟩ =
   question "This file exists. Do you want to replace it?" { yes = "Replace", on_yes = Answer[true], no = "Cancel", on_no = Answer[false] }
