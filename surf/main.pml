@@ -50,20 +50,20 @@ val turn : view⟨float32⟩ ⇒ uint64 ⇒ uint64 ⇒ view⟨float32⟩ = fun v
 
 
 // What is being asked to the user, or to the system.
-type work = [ No_work ; Choose_read ; Choose_write ; Reading of str ; Writing of str ]
+type work = [ No_work ; Choose_read ; Choose_write ; Overwrite ; Reading of str ; Writing of str ]
 // The scene is always the one of the texts. The time goes from 0 to 2π, and starts again.
 type state = { items : document ; scene : scene_state ; chosen : uint64 ; view : view⟨float32⟩ ; time : float64 ; paused : bool ; speed : float64
              ; browser : browser ; work : work ; report : str }
 type message = [ Write of str ; Choose of uint64 ; Turn of { right : uint64 ; down : uint64 } ; Stop ; Nearer ; Farther ; Tick of uint64 ; Go of uint64 ; Pause
-               ; Slower ; Faster ; Color of percents ; Open ; Save ; Browse of browse ; Was_read of str ; Was_written ; Failed ]
+               ; Slower ; Faster ; Color of percents ; Thick of uint64 ; Open ; Save ; Browse of browse ; Was_read of str ; Was_written ; Failed ; Answer of bool ]
 
 //// Declarations ////////////////////////////////////////////////////////////
 
-// A text is the lines before the last one, which the field does not show, and the last one.
+// A text is the lines before the last one and its first spaces, which the field does not show, and the rest of this line.
 type two_parts = { before : chars ; line : chars }
 val rec last_line : chars ⇒ chars ⇒ chars ⇒ two_parts = fun before a l {
   case l { [] → { before = before, line = a } | c :: l →
-    let b = put_before a (c :: []); if c =?₈ '\n' { last_line (put_before before b) [] l } else { last_line before b l } } }
+    let b = put_before a (c :: []); let blank = c =?₈ '\n' || c =?₈ ' ' && no_more a; if blank { last_line (put_before before b) [] l } else { last_line before b l } } }
 val line_of_item : item ⇒ str = fun i { of_chars (last_line [] [] (text_of_item i)).line }
 val rec nth_item : document ⇒ uint64 ⇒ item = fun d i { case d { [] → Other[[]] | x :: d → if i =? 0u64 { x } else { nth_item d (i - 1u64) } } }
 // The text of the declaration number [i] is changed, and its meaning is read again. The other ones stay as they are.
@@ -76,6 +76,9 @@ val rec color_item : document ⇒ uint64 ⇒ percents ⇒ document = fun d i c {
   case d { [] → [] | x :: d →
     if i =? 0u64 { case x { Other[_] → x :: d | Good[r] → Good[colored_as r (to_chars "color") c.red c.green c.blue] :: d } }
     else { x :: color_item d (i - 1u64) c } } }
+val rec size_item : document ⇒ uint64 ⇒ uint64 ⇒ document = fun d i n {
+  case d { [] → [] | x :: d →
+    if i =? 0u64 { case x { Other[_] → x :: d | Good[r] → Good[sized_as r n] :: d } } else { x :: size_item d (i - 1u64) n } } }
 
 //// What each message does //////////////////////////////////////////////////
 
@@ -89,11 +92,15 @@ val with_items : state ⇒ document ⇒ state = fun s d {
   { items = d, scene = scene_from empty_scene d, chosen = s.chosen, view = s.view, time = s.time, paused = s.paused, speed = s.speed, browser = s.browser, work = s.work, report = "" } }
 val with_work : state ⇒ browser ⇒ work ⇒ str ⇒ state = fun s b w r {
   { items = s.items, scene = s.scene, chosen = s.chosen, view = s.view, time = s.time, paused = s.paused, speed = s.speed, browser = b, work = w, report = r } }
+// Is there already a file with this name? We only know the names of the directory that is shown.
+val rec is_name : list⟨str⟩ ⇒ str ⇒ bool = fun l n { case l { [] → false | s :: l → str_equal s n || is_name l n } }
+val may_exist : browser ⇒ bool = fun b { is_absolute b.file || is_name b.names b.file }
 // Closed: otherwise the checker unfolds all that it uses in the record of the program, and needs 5 GB. A proof about it can open it.
 val close step : message ⇒ state ⇒ state = fun m s {
   case m {
     Write[t]  → with_items s (change_item s.items s.chosen t)
     Color[c]  → with_items s (color_item s.items s.chosen c)
+    Thick[n]  → with_items s (size_item s.items s.chosen n)
     Choose[i] → { items = s.items, scene = s.scene, chosen = i, view = s.view, time = s.time, paused = s.paused, speed = s.speed, browser = s.browser, work = s.work, report = s.report }
     Turn[r]   → with_view s (turn s.view r.right r.down)
     Stop      → s
@@ -109,10 +116,11 @@ val close step : message ⇒ state ⇒ state = fun m s {
     Was_read[t] → let s = with_items s (open_text (to_chars t)); with_work s s.browser No_work "The file is read."
     Was_written → with_work s s.browser No_work "The file is written."
     Failed    → with_work s s.browser No_work "The system refuses this file."
+    Answer[b] → with_work s s.browser (if b { Writing[path_of s.browser] } else { Choose_write }) ""
     Browse[b] →
       case b {
         Cancel → with_work s s.browser No_work ""
-        Accept → case s.work { Choose_read → with_work s s.browser Reading[path_of s.browser] "" | Choose_write → with_work s s.browser Writing[path_of s.browser] "" | _ → s }
+        Accept → case s.work { Choose_read → with_work s s.browser Reading[path_of s.browser] "" | Choose_write → with_work s s.browser (if may_exist s.browser { Overwrite } else { Writing[path_of s.browser] }) "" | _ → s }
         _      → with_work s (browse_step b s.browser) s.work "" } } }
 
 // A file always receives all the texts, one after the other: [file_law] says that it is read again as the same scene.
@@ -121,10 +129,12 @@ val perform : state ⇒ꜝ list⟨message⟩ = fun s {
     Reading[p] → try fail { let t = read_file p fail; Was_read[t] :: [] } with _ { Failed :: [] }
     Writing[p] → try fail { write_file p (of_chars (text_of s.items)) fail; Was_written :: [] } with _ { Failed :: [] }
     No_work    → []
+    Overwrite  → []
     _          → if s.browser.to_read { Browse[Names[read_names s.browser.directory]] :: [] } else { [] } } }
 val is_wanted : state ⇒ bool = fun s {
-  case s.work { Reading[_] → true | Writing[_] → true | No_work → false | _ → s.browser.to_read } }
-val is_choosing : state ⇒ bool = fun s { case s.work { Choose_read → true | Choose_write → true | _ → false } }
+  case s.work { Reading[_] → true | Writing[_] → true | No_work → false | Overwrite → false | _ → s.browser.to_read } }
+val is_asking : state ⇒ bool = fun s { case s.work { Overwrite → true | _ → false } }
+val is_choosing : state ⇒ bool = fun s { case s.work { Choose_read → true | Choose_write → true | Overwrite → true | _ → false } }
 
 //// The window //////////////////////////////////////////////////////////////
 
@@ -174,15 +184,23 @@ val color_part : state ⇒ control⟨color_state,message⟩ = fun s {
     case nth_item s.items s.chosen { Other[_] → { red = 0u64, green = 0u64, blue = 0u64 } | Good[d] → color_of_declaration s.scene.definitions s.time d };
   beside (color_slider c.red (fun k { { red = k, green = c.green, blue = c.blue } }))
     (beside (color_slider c.green (fun k { { red = c.red, green = k, blue = c.blue } })) (color_slider c.blue (fun k { { red = c.red, green = c.green, blue = k } }))) }
-type file_state = both⟨held,both⟨held,color_state⟩⟩
-val file_part : state ⇒ control⟨file_state,message⟩ = fun s { beside (small_button "Open" Open) (beside (small_button "Write" Save) (color_part s)) }
+// The size is 0 for what has none.
+val thick_message : uint64 ⇒ message = fun n { Thick[n] }
+val size_slider : state ⇒ control⟨gripped,message⟩ = fun s {
+  let n : uint64 = case nth_item s.items s.chosen { Other[_] → 0u64 | Good[d] → size_of_declaration s.scene.definitions s.time d };
+  slider 30u64 n thick_message }
+type file_state = both⟨held,both⟨held,both⟨color_state,gripped⟩⟩⟩
+val file_part : state ⇒ control⟨file_state,message⟩ = fun s { beside (small_button "Open" Open) (beside (small_button "Write" Save) (beside (color_part s) (size_slider s))) }
 type scene_part = both⟨both⟨grip,{}⟩,both⟨time_state,both⟨file_state,text_state⟩⟩⟩
-type window_state = both⟨scene_part,browser_state⟩
-val scene_window : state ⇒ control⟨scene_part,message⟩ = fun s {
+type window_state = both⟨both⟨scene_part,browser_state⟩,asked⟩
+// These two are closed for the same reason as [step].
+val close scene_window : state ⇒ control⟨scene_part,message⟩ = fun s {
   margin 10u64 (above (picture_part s) (above (time_part s) (above (file_part s) (text_part s)))) }
 val browse_message : browse ⇒ message = fun b { Browse[b] }
+val close overwrite : control⟨asked,message⟩ =
+  question "This file exists. Do you want to replace it?" { yes = "Replace", on_yes = Answer[true], no = "Cancel", on_no = Answer[false] }
 val window_of : state ⇒ control⟨window_state,message⟩ = fun s {
-  with_dialog (is_choosing s) (file_dialog (case s.work { Choose_read → "Open" | _ → "Write" }) s.browser browse_message) (scene_window s) }
+  with_dialog (is_asking s) overwrite (with_dialog (is_choosing s) (file_dialog (case s.work { Choose_read → "Open" | _ → "Write" }) s.browser browse_message) (scene_window s)) }
 
 val program_of : str ⇒ str ⇒ app⟨state,message⟩ = fun name text {
   let d = open_text (to_chars text);

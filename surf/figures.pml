@@ -148,7 +148,7 @@ val add_curve : scene_state ⇒ declared ⇒ outcome = fun s d {
   let k = s.definitions; let l = d.properties;
   case one_term k d.value { Bad[b] → Bad[b] | Fine[t] → case property_named l "on" { None → bad "a curve needs on = and the name of a surface" [] | Some[e] →
     case simple_name e { Bad[b] → Bad[b] | Fine[n] → case color_property k l "color" (rgb_of 1f64 1f64 1f64) { Bad[b] → Bad[b] | Fine[c] →
-      case number_property k l "width" 2.5f64 { Bad[b] → Bad[b] | Fine[w] →
+      case number_property k l "width" 3f64 { Bad[b] → Bad[b] | Fine[w] →
         case put_curve s.figures n { function = t, color = c, width = w } { None → bad "no surface is called" n | Some[f] →
           Fine[{ definitions = s.definitions, figures = f, labels = s.labels, mistakes = s.mistakes }] } } } } } } }
 
