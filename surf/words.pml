@@ -74,20 +74,20 @@ val rec all_correct : list⟨token⟩ ⇒ bool = fun l { case l { [] → true | 
 
 val rec digits_law : ∀a d l∈chars, all_chars in_digits d ⇒ tokens_from In_digits[a] (app d l) ≡ tokens_from In_digits[app a d] l = fun a d l _ {
   case d { [] → use app_nil a; qed | c :: e → if in_digits c {
-    let b = app a (c :: []); use app_asso a (c :: []) e; let m = app e l; let u = tokens_from In_digits[b] m; use digits_law b e l {}; qed } else { qed } } }
+    let b = app a (c :: []); use app_asso a (c :: []) e; let m = app e l; let u = tokens_from In_digits[b] m; use digits_law b e l {}; qed } else { ✂ } } }
 val rec name_chars_law : ∀a d l∈chars, all_chars in_name d ⇒ tokens_from In_name[a] (app d l) ≡ tokens_from In_name[app a d] l = fun a d l _ {
   case d { [] → use app_nil a; qed | c :: e → if in_name c {
-    let b = app a (c :: []); use app_asso a (c :: []) e; let m = app e l; let u = tokens_from In_name[b] m; use name_chars_law b e l {}; qed } else { qed } } }
+    let b = app a (c :: []); use app_asso a (c :: []) e; let m = app e l; let u = tokens_from In_name[b] m; use name_chars_law b e l {}; qed } else { ✂ } } }
 val rec quotes_law : ∀a d l∈chars, all_chars not_quote d ⇒ tokens_from In_quotes[a] (app d l) ≡ tokens_from In_quotes[app a d] l = fun a d l _ {
-  case d { [] → use app_nil a; qed | c :: e → if c =?₈ '"' { qed } else {
+  case d { [] → use app_nil a; qed | c :: e → if c =?₈ '"' { ✂ } else {
     let b = app a (c :: []); use app_asso a (c :: []) e; let m = app e l; let u = tokens_from In_quotes[b] m; use quotes_law b e l {}; qed } } }
 
 // A text that does not continue a word.
 val quiet : chars ⇒ bool = fun l { case l { [] → true | c :: _ → not (in_digits c) && not (in_name c) } }
 val digits_end : ∀a l∈chars, quiet l ⇒ tokens_from In_digits[a] l ≡ Digits[a] :: tokens_from Nothing l = fun a l _ {
-  case l { [] → qed | c :: k → if in_digits c { qed } else { let r = start c; let u = tokens_from r.word k; let v = app r.tokens u; qed } } }
+  case l { [] → qed | c :: k → if in_digits c { ✂ } else { let r = start c; let u = tokens_from r.word k; let v = app r.tokens u; qed } } }
 val name_end : ∀a l∈chars, quiet l ⇒ tokens_from In_name[a] l ≡ Name[a] :: tokens_from Nothing l = fun a l _ {
-  case l { [] → qed | c :: k → if in_name c { if in_digits c { qed } else { qed } } else { let r = start c; let u = tokens_from r.word k; let v = app r.tokens u; qed } } }
+  case l { [] → qed | c :: k → if in_name c { if in_digits c { ✂ } else { ✂ } } else { let r = start c; let u = tokens_from r.word k; let v = app r.tokens u; qed } } }
 // What is after a token in a text.
 val rest_of : token ⇒ list⟨token⟩ ⇒ chars = fun t l { if is_word t && begins_word l { ' ' :: spell l } else { spell l } }
 val quiet_law : ∀t∈token, ∀l∈list⟨token⟩, is_word t ⇒ quiet (rest_of t l) = fun t l _ {
@@ -105,14 +105,14 @@ val rec spell_law : ∀l∈list⟨token⟩, all_correct l ⇒ tokens_of (spell l
     use spell_law k {}; let m = rest_of t k; let n = spell k; let u = tokens_from Nothing n;
     let same : tokens_from Nothing m ≡ k = if is_word t { if begins_word k { qed } else { qed } } else { qed };
     case t {
-      Digits[a] → case a { [] → qed | c :: d →
-        if in_digits c { use quiet_law t k {}; use digits_law (c :: []) d m {}; use digits_end a m {}; let x = app d m; qed } else { qed } }
-      Name[a]   → case a { [] → qed | c :: d →
-        if in_digits c { qed } else { if is_first c { use quiet_law t k {}; use name_chars_law (c :: []) d m {}; use name_end a m {}; let x = app d m; qed } else { qed } } }
+      Digits[a] → case a { [] → ✂ | c :: d →
+        if in_digits c { use quiet_law t k {}; use digits_law (c :: []) d m {}; use digits_end a m {}; let x = app d m; qed } else { ✂ } }
+      Name[a]   → case a { [] → ✂ | c :: d →
+        if in_digits c { ✂ } else { if is_first c { use quiet_law t k {}; use name_chars_law (c :: []) d m {}; use name_end a m {}; let x = app d m; qed } else { ✂ } } }
       Quoted[a] →
         let x = '"' :: m; use quotes_law [] a x {}; use app_asso a ('"' :: []) m; let y = app a x; qed
       Plus → qed | Minus → qed | Star → qed | Slash → qed | Hat → qed | Comma → qed | Open → qed | Close → qed | Equal → qed | End → qed
-      Left_brace → qed | Right_brace → qed | Unknown → qed } } }
+      Left_brace → qed | Right_brace → qed | Unknown → ✂ } } }
 
 //// What is before the first token //////////////////////////////////////////
 
@@ -124,8 +124,8 @@ val rec is_silent_from : word ⇒ chars ⇒ bool = fun w p {
 val is_silent : chars ⇒ bool = is_silent_from Nothing
 val rec silent_from_law : ∀w∈word, ∀p l∈chars, is_silent_from w p ⇒ tokens_from w (app p l) ≡ tokens_from Nothing l = fun w p l _ {
   case p {
-    []     → case w { Nothing → qed | In_digits[_] → qed | In_name[_] → qed | In_quotes[_] → qed | In_comment → qed }
+    []     → case w { Nothing → qed | In_digits[_] → ✂ | In_name[_] → ✂ | In_quotes[_] → ✂ | In_comment → ✂ }
     c :: q → let r = next_char w c; let m = app q l;
-      case r.tokens { [] → use silent_from_law r.word q l {}; let u = tokens_from r.word m; qed | _ :: _ → qed } } }
+      case r.tokens { [] → use silent_from_law r.word q l {}; let u = tokens_from r.word m; qed | _ :: _ → ✂ } } }
 // The comments before a declaration do not change its tokens.
 val silent_law : ∀p l∈chars, is_silent p ⇒ tokens_of (app p l) ≡ tokens_of l = fun p l _ { silent_from_law Nothing p l {} }

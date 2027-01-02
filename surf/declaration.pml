@@ -43,22 +43,22 @@ val rec writable_law : ∀e∈expression, ∀n∈level, ∀l∈list⟨token⟩, 
   let inside : ∀l∈list⟨token⟩, all_correct l ⇒ all_correct (write (level_of e) e l) = fun l _ {
     case e {
       Number[_] → qed | Variable[_] → qed | Text[_] → qed
-      Call[c] → if is_correct Name[c.name] { let m = write Lists c.argument (Close :: l); use writable_law c.argument Lists (Close :: l) {} {}; qed } else { qed }
+      Call[c] → if is_correct Name[c.name] { let m = write Lists c.argument (Close :: l); use writable_law c.argument Lists (Close :: l) {} {}; qed } else { ✂ }
       Opposite[a] → let m = write Powers a l; use writable_law a Powers l {} {}; qed
       Power[r] → if is_writable r.base { if is_correct Digits[r.exponent] { let x : token = Digits[r.exponent];
-        use writable_law r.base Atoms (Hat :: x :: l) {} {}; qed } else { qed } } else { qed }
+        use writable_law r.base Atoms (Hat :: x :: l) {} {}; qed } else { ✂ } } else { ✂ }
       Several[r] → if is_writable r.left { let m = write Equations r.right l; use writable_law r.right Equations l {} {};
-        use writable_law r.left Lists (Comma :: m) {} {}; qed } else { qed }
+        use writable_law r.left Lists (Comma :: m) {} {}; qed } else { ✂ }
       Equation[r] → if is_writable r.left { let m = write Sums r.right l; use writable_law r.right Sums l {} {};
-        use writable_law r.left Sums (Equal :: m) {} {}; qed } else { qed }
+        use writable_law r.left Sums (Equal :: m) {} {}; qed } else { ✂ }
       Sum[r] → if is_writable r.left { let m = write Products r.right l; use writable_law r.right Products l {} {};
-        use writable_law r.left Sums (Plus :: m) {} {}; qed } else { qed }
+        use writable_law r.left Sums (Plus :: m) {} {}; qed } else { ✂ }
       Difference[r] → if is_writable r.left { let m = write Products r.right l; use writable_law r.right Products l {} {};
-        use writable_law r.left Sums (Minus :: m) {} {}; qed } else { qed }
+        use writable_law r.left Sums (Minus :: m) {} {}; qed } else { ✂ }
       Product[r] → if is_writable r.left { let m = write Signs r.right l; use writable_law r.right Signs l {} {};
-        use writable_law r.left Products (Star :: m) {} {}; qed } else { qed }
+        use writable_law r.left Products (Star :: m) {} {}; qed } else { ✂ }
       Quotient[r] → if is_writable r.left { let m = write Signs r.right l; use writable_law r.right Signs l {} {};
-        use writable_law r.left Products (Slash :: m) {} {}; qed } else { qed } } };
+        use writable_law r.left Products (Slash :: m) {} {}; qed } else { ✂ } } };
   let m = level_of e; use lower_same m;
   if lower m n { let k = write m e (Close :: l); use inside (Close :: l) {}; qed } else { use inside l {}; qed } }
 
@@ -67,7 +67,7 @@ val text_law : ∀m∈meaning, can_write m ⇒ meaning_of (text_for m) ≡ Under
     let l = write Lists m.body (End :: []); use writable_law m.body Lists (End :: []) {} {}; use spell_law (Name[m.kind] :: l) {};
     use read_law m.body (End :: []) {}; let t = text_for m;
     show tokens_of t ≡ Name[m.kind] :: l; show read_expression l ≡ Read[{ value = m.body, rest = End :: [] }]; qed
-  } else { qed } }
+  } else { ✂ } }
 
 //// Declarations ////////////////////////////////////////////////////////////
 

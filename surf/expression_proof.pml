@@ -28,7 +28,7 @@ val sign_law : ∀p∈parts, ∀q∈sides, ∀t∈terms, ∀f∈factors, ∀e∈
   let u = factor_of b o; let v = term_of b o; let z = side_of b o; let w = whole_of b o;
   case l { [] → case s { [] → qed | _ :: _ → qed } | x :: l →
     case x {
-      Digits[_] → qed | Name[_] → qed | Quoted[_] → qed | Hat → qed | Open → qed
+      Digits[_] → ✂ | Name[_] → ✂ | Quoted[_] → ✂ | Hat → ✂ | Open → ✂
       Close → case s { [] → qed | o :: _ → case o { Group[_] → qed | Function[_] → qed } }
       Plus → qed | Minus → qed | Star → qed | Slash → qed | Comma → qed
       Equal → case q { No_side → qed | Equals[_] → qed } | End → case s { [] → qed | _ :: _ → qed }
@@ -40,7 +40,7 @@ val times_law : ∀p∈parts, ∀q∈sides, ∀t∈terms, ∀a e∈expression, �
   let u = factor_of b o; let v = term_of b o; let z = side_of b o; let w = whole_of b o;
   case l { [] → case s { [] → qed | _ :: _ → qed } | x :: l →
     case x {
-      Digits[_] → qed | Name[_] → qed | Quoted[_] → qed | Hat → qed | Open → qed
+      Digits[_] → ✂ | Name[_] → ✂ | Quoted[_] → ✂ | Hat → ✂ | Open → ✂
       Close → case s { [] → qed | o :: _ → case o { Group[_] → qed | Function[_] → qed } }
       Plus → qed | Minus → qed | Star → qed | Slash → qed | Comma → qed
       Equal → case q { No_side → qed | Equals[_] → qed } | End → case s { [] → qed | _ :: _ → qed }
@@ -52,7 +52,7 @@ val over_law : ∀p∈parts, ∀q∈sides, ∀t∈terms, ∀a e∈expression, �
   let u = factor_of b o; let v = term_of b o; let z = side_of b o; let w = whole_of b o;
   case l { [] → case s { [] → qed | _ :: _ → qed } | x :: l →
     case x {
-      Digits[_] → qed | Name[_] → qed | Quoted[_] → qed | Hat → qed | Open → qed
+      Digits[_] → ✂ | Name[_] → ✂ | Quoted[_] → ✂ | Hat → ✂ | Open → ✂
       Close → case s { [] → qed | o :: _ → case o { Group[_] → qed | Function[_] → qed } }
       Plus → qed | Minus → qed | Star → qed | Slash → qed | Comma → qed
       Equal → case q { No_side → qed | Equals[_] → qed } | End → case s { [] → qed | _ :: _ → qed }
@@ -64,9 +64,9 @@ val add_law : ∀p∈parts, ∀q∈sides, ∀a e∈expression, ∀s∈list⟨ope
   let u = factor_of b o; let v = term_of b o; let z = side_of b o; let w = whole_of b o;
   case l { [] → case s { [] → qed | _ :: _ → qed } | x :: l →
     case x {
-      Digits[_] → qed | Name[_] → qed | Quoted[_] → qed | Hat → qed | Open → qed
+      Digits[_] → ✂ | Name[_] → ✂ | Quoted[_] → ✂ | Hat → ✂ | Open → ✂
       Close → case s { [] → qed | o :: _ → case o { Group[_] → qed | Function[_] → qed } }
-      Plus → qed | Minus → qed | Star → qed | Slash → qed | Comma → qed
+      Plus → qed | Minus → qed | Star → ✂ | Slash → ✂ | Comma → qed
       Equal → case q { No_side → qed | Equals[_] → qed } | End → case s { [] → qed | _ :: _ → qed }
       Left_brace → case s { [] → qed | _ :: _ → qed } | Right_brace → case s { [] → qed | _ :: _ → qed }
       Unknown → case s { [] → qed | _ :: _ → qed } } } }
@@ -76,9 +76,9 @@ val take_law : ∀p∈parts, ∀q∈sides, ∀a e∈expression, ∀s∈list⟨op
   let u = factor_of b o; let v = term_of b o; let z = side_of b o; let w = whole_of b o;
   case l { [] → case s { [] → qed | _ :: _ → qed } | x :: l →
     case x {
-      Digits[_] → qed | Name[_] → qed | Quoted[_] → qed | Hat → qed | Open → qed
+      Digits[_] → ✂ | Name[_] → ✂ | Quoted[_] → ✂ | Hat → ✂ | Open → ✂
       Close → case s { [] → qed | o :: _ → case o { Group[_] → qed | Function[_] → qed } }
-      Plus → qed | Minus → qed | Star → qed | Slash → qed | Comma → qed
+      Plus → qed | Minus → qed | Star → ✂ | Slash → ✂ | Comma → qed
       Equal → case q { No_side → qed | Equals[_] → qed } | End → case s { [] → qed | _ :: _ → qed }
       Left_brace → case s { [] → qed | _ :: _ → qed } | Right_brace → case s { [] → qed | _ :: _ → qed }
       Unknown → case s { [] → qed | _ :: _ → qed } } } }
@@ -88,20 +88,20 @@ val equals_law : ∀p∈parts, ∀a e∈expression, ∀s∈list⟨opened⟩, ∀
   let u = factor_of b o; let v = term_of b o; let z = side_of b o; let w = whole_of b o;
   case l { [] → case s { [] → qed | _ :: _ → qed } | x :: l →
     case x {
-      Digits[_] → qed | Name[_] → qed | Quoted[_] → qed | Hat → qed | Open → qed
+      Digits[_] → ✂ | Name[_] → ✂ | Quoted[_] → ✂ | Hat → ✂ | Open → ✂
       Close → case s { [] → qed | o :: _ → case o { Group[_] → qed | Function[_] → qed } }
-      Plus → qed | Minus → qed | Star → qed | Slash → qed | Comma → qed
-      Equal → qed | End → case s { [] → qed | _ :: _ → qed }
+      Plus → ✂ | Minus → ✂ | Star → ✂ | Slash → ✂ | Comma → qed
+      Equal → ✂ | End → case s { [] → qed | _ :: _ → qed }
       Left_brace → case s { [] → qed | _ :: _ → qed } | Right_brace → case s { [] → qed | _ :: _ → qed }
       Unknown → case s { [] → qed | _ :: _ → qed } } } }
 val then_law : ∀a e∈expression, ∀s∈list⟨opened⟩, ∀l∈list⟨token⟩, follows Lists l ⇒
     read_from (placed Then[a] No_side No_term No_factor false e) s l ≡ read_from (placed No_part No_side No_term No_factor false Several[{ left = a, right = e }]) s l = fun a e s l _ {
   case l { [] → case s { [] → qed | _ :: _ → qed } | x :: l →
     case x {
-      Digits[_] → qed | Name[_] → qed | Quoted[_] → qed | Hat → qed | Open → qed
+      Digits[_] → ✂ | Name[_] → ✂ | Quoted[_] → ✂ | Hat → ✂ | Open → ✂
       Close → case s { [] → qed | o :: _ → case o { Group[_] → qed | Function[_] → qed } }
-      Plus → qed | Minus → qed | Star → qed | Slash → qed | Comma → qed
-      Equal → qed | End → case s { [] → qed | _ :: _ → qed }
+      Plus → ✂ | Minus → ✂ | Star → ✂ | Slash → ✂ | Comma → qed
+      Equal → ✂ | End → case s { [] → qed | _ :: _ → qed }
       Left_brace → case s { [] → qed | _ :: _ → qed } | Right_brace → case s { [] → qed | _ :: _ → qed }
       Unknown → case s { [] → qed | _ :: _ → qed } } } }
 // A name that is not before a parenthesis is a variable.
@@ -111,7 +111,7 @@ val name_law : ∀b∈before, ∀n∈chars, ∀s∈list⟨opened⟩, ∀l∈list
   case l { [] → case s { [] → qed | _ :: _ → qed } | x :: l →
     case x {
       Digits[_] → case s { [] → qed | _ :: _ → qed } | Name[_] → case s { [] → qed | _ :: _ → qed }
-      Quoted[_] → case s { [] → qed | _ :: _ → qed } | Hat → qed | Open → qed
+      Quoted[_] → case s { [] → qed | _ :: _ → qed } | Hat → qed | Open → ✂
       Close → case s { [] → qed | o :: _ → case o { Group[_] → qed | Function[_] → qed } }
       Plus → qed | Minus → qed | Star → qed | Slash → qed | Comma → qed
       Equal → case b.sides { No_side → qed | Equals[_] → qed } | End → case s { [] → qed | _ :: _ → qed }
@@ -137,44 +137,44 @@ val ends : level ⇒ list⟨token⟩ ⇒ bool = fun n l { case n { Powers → no
 val ends_weaker : ∀m n∈level, ∀l∈list⟨token⟩, ¬ lower n m ⇒ ends m l ⇒ ends n l = fun m n l _ _ {
   case l { [] → case n { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed } | x :: _ →
     case x {
-      Digits[_] → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed
-        Powers → case n { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
-        Atoms → case n { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed } }
-      Name[_] → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed
-        Powers → case n { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
-        Atoms → case n { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed } }
-      Quoted[_] → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed
-        Powers → case n { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
-        Atoms → case n { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed } }
+      Digits[_] → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂
+        Powers → case n { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → qed | Atoms → qed }
+        Atoms → case n { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → ✂ | Atoms → qed } }
+      Name[_] → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂
+        Powers → case n { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → qed | Atoms → qed }
+        Atoms → case n { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → ✂ | Atoms → qed } }
+      Quoted[_] → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂
+        Powers → case n { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → qed | Atoms → qed }
+        Atoms → case n { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → ✂ | Atoms → qed } }
       Plus → case n {
-        Lists → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
-        Equations → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
+        Lists → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → ✂ | Atoms → ✂ }
+        Equations → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → ✂ | Atoms → ✂ }
         Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
       Minus → case n {
-        Lists → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
-        Equations → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
+        Lists → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → ✂ | Atoms → ✂ }
+        Equations → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → ✂ | Atoms → ✂ }
         Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
       Star → case n {
-        Lists → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
-        Equations → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
-        Sums → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
+        Lists → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → ✂ | Atoms → ✂ }
+        Equations → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → ✂ | Atoms → ✂ }
+        Sums → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → ✂ | Atoms → ✂ }
         Products → qed | Signs → qed | Powers → qed | Atoms → qed }
       Slash → case n {
-        Lists → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
-        Equations → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
-        Sums → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
+        Lists → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → ✂ | Atoms → ✂ }
+        Equations → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → ✂ | Atoms → ✂ }
+        Sums → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → ✂ | Atoms → ✂ }
         Products → qed | Signs → qed | Powers → qed | Atoms → qed }
-      Hat → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed
-        Powers → case n { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
-        Atoms → case n { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed } }
+      Hat → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂
+        Powers → case n { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → qed | Atoms → qed }
+        Atoms → case n { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → ✂ | Atoms → qed } }
       Comma → case n { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
-      Open → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed
-        Powers → case n { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
-        Atoms → case n { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed } }
+      Open → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂
+        Powers → ✂
+        Atoms → ✂ }
       Close → case n { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
       Equal → case n {
-        Lists → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
-        Equations → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
+        Lists → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → ✂ | Atoms → ✂ }
+        Equations → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → ✂ | Atoms → ✂ }
         Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
       End → case n { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
       Left_brace → case n { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
@@ -186,12 +186,12 @@ val ends_close : ∀m∈level, ∀l∈list⟨token⟩, ends m (Close :: l) = fun
 val fits_more : ∀m n∈level, ∀p∈parts, ∀q∈sides, ∀t∈terms, ∀f∈factors, ∀b∈bool, ¬ lower m n ⇒ fits n p q t f b ⇒ fits m p q t f b = fun m n p q t f b _ _ {
   let x = no_part p; let w = no_side q; let y = no_term t; let z = no_factor f;
   case n {
-    Powers → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed } | Atoms → case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed }
-    Signs     → if b { qed } else { case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed } }
-    Products  → if z { if b { qed } else { case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed } } } else { qed }
-    Sums      → if y { if z { if b { qed } else { case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed } } } else { qed } } else { qed }
-    Equations → if w { if y { if z { if b { qed } else { case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed } } } else { qed } } else { qed } } else { qed }
-    Lists     → if x { if w { if y { if z { if b { qed } else { case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed } } } else { qed } } else { qed } } else { qed } } else { qed } } }
+    Powers → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → qed | Atoms → qed } | Atoms → case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → ✂ | Powers → ✂ | Atoms → qed }
+    Signs     → if b { ✂ } else { case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → ✂ | Signs → qed | Powers → qed | Atoms → qed } }
+    Products  → if z { if b { ✂ } else { case m { Lists → ✂ | Equations → ✂ | Sums → ✂ | Products → qed | Signs → qed | Powers → qed | Atoms → qed } } } else { ✂ }
+    Sums      → if y { if z { if b { ✂ } else { case m { Lists → ✂ | Equations → ✂ | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed } } } else { ✂ } } else { ✂ }
+    Equations → if w { if y { if z { if b { ✂ } else { case m { Lists → ✂ | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed } } } else { ✂ } } else { ✂ } } else { ✂ }
+    Lists     → if x { if w { if y { if z { if b { ✂ } else { case m { Lists → qed | Equations → qed | Sums → qed | Products → qed | Signs → qed | Powers → qed | Atoms → qed } } } else { ✂ } } else { ✂ } } else { ✂ } } else { ✂ } } }
 
 val rec write_law : ∀e∈expression, ∀n∈level, ∀p∈parts, ∀q∈sides, ∀t∈terms, ∀f∈factors, ∀b∈bool, ∀s∈list⟨opened⟩, ∀l∈list⟨token⟩,
     fits n p q t f b ⇒ ends n l ⇒ read_from (waiting p q t f b) s (write n e l) ≡ read_from (placed p q t f b e) s l = fun e n p q t f b s l _ _ {
@@ -202,34 +202,34 @@ val rec write_law : ∀e∈expression, ∀n∈level, ∀p∈parts, ∀q∈sides,
       Number[_] → qed | Text[_] → qed
       Variable[x] → use name_law { parts = p, sides = q, terms = t, factors = f, negative = b } x s l {}; qed
       Power[x]  → let y : token = Digits[x.exponent]; use write_law x.base Atoms p q t f b s (Hat :: y :: l) {} {}; qed
-      Opposite[a] → if b { qed } else { let m = write Powers a l; use ends_weaker Signs Powers l {} {}; use write_law a Powers p q t f true s l {} {}; use sign_law p q t f a s l {}; qed }
+      Opposite[a] → if b { ✂ } else { let m = write Powers a l; use ends_weaker Signs Powers l {} {}; use write_law a Powers p q t f true s l {} {}; use sign_law p q t f a s l {}; qed }
       Call[x] →
         let c : before = { parts = p, sides = q, terms = t, factors = f, negative = b }; let g : opened = Function[{ before = c, name = x.name }];
         let m = write Lists x.argument (Close :: l); use write_law x.argument Lists No_part No_side No_term No_factor false (g :: s) (Close :: l) {} {}; qed
-      Several[x] → case p { No_part → case q { No_side → case t { No_term → case f { No_factor → if b { qed } else {
+      Several[x] → case p { No_part → case q { No_side → case t { No_term → case f { No_factor → if b { ✂ } else {
           let m = write Equations x.right l; use write_law x.left Lists p q t f b s (Comma :: m) {} {};
           use ends_weaker Lists Equations l {} {}; use write_law x.right Equations Then[x.left] No_side No_term No_factor false s l {} {};
-          use then_law x.left x.right s l {}; qed } | Times[_] → qed | Over[_] → qed } | Add_to[_] → qed | Take_from[_] → qed } | Equals[_] → qed } | Then[_] → qed }
-      Equation[x] → case q { No_side → case t { No_term → case f { No_factor → if b { qed } else {
+          use then_law x.left x.right s l {}; qed } | Times[_] → ✂ | Over[_] → ✂ } | Add_to[_] → ✂ | Take_from[_] → ✂ } | Equals[_] → ✂ } | Then[_] → ✂ }
+      Equation[x] → case q { No_side → case t { No_term → case f { No_factor → if b { ✂ } else {
           let m = write Sums x.right l; use write_law x.left Sums p q t f b s (Equal :: m) {} {};
           use ends_weaker Equations Sums l {} {}; use write_law x.right Sums p Equals[x.left] No_term No_factor false s l {} {};
-          use equals_law p x.left x.right s l {}; qed } | Times[_] → qed | Over[_] → qed } | Add_to[_] → qed | Take_from[_] → qed } | Equals[_] → qed }
-      Sum[x] → case t { No_term → case f { No_factor → if b { qed } else { 
+          use equals_law p x.left x.right s l {}; qed } | Times[_] → ✂ | Over[_] → ✂ } | Add_to[_] → ✂ | Take_from[_] → ✂ } | Equals[_] → ✂ }
+      Sum[x] → case t { No_term → case f { No_factor → if b { ✂ } else { 
           let m = write Products x.right l; use write_law x.left Sums p q t f b s (Plus :: m) {} {};
           use ends_weaker Sums Products l {} {}; use write_law x.right Products p q Add_to[x.left] No_factor false s l {} {};
-          use add_law p q x.left x.right s l {}; qed } | Times[_] → qed | Over[_] → qed } | Add_to[_] → qed | Take_from[_] → qed }
-      Difference[x] → case t { No_term → case f { No_factor → if b { qed } else { 
+          use add_law p q x.left x.right s l {}; qed } | Times[_] → ✂ | Over[_] → ✂ } | Add_to[_] → ✂ | Take_from[_] → ✂ }
+      Difference[x] → case t { No_term → case f { No_factor → if b { ✂ } else { 
           let m = write Products x.right l; use write_law x.left Sums p q t f b s (Minus :: m) {} {};
           use ends_weaker Sums Products l {} {}; use write_law x.right Products p q Take_from[x.left] No_factor false s l {} {};
-          use take_law p q x.left x.right s l {}; qed } | Times[_] → qed | Over[_] → qed } | Add_to[_] → qed | Take_from[_] → qed }
-      Product[x] → case f { No_factor → if b { qed } else { 
+          use take_law p q x.left x.right s l {}; qed } | Times[_] → ✂ | Over[_] → ✂ } | Add_to[_] → ✂ | Take_from[_] → ✂ }
+      Product[x] → case f { No_factor → if b { ✂ } else { 
           let m = write Signs x.right l; use write_law x.left Products p q t f b s (Star :: m) {} {};
           use ends_weaker Products Signs l {} {}; use write_law x.right Signs p q t Times[x.left] false s l {} {};
-          use times_law p q t x.left x.right s l {}; qed } | Times[_] → qed | Over[_] → qed }
-      Quotient[x] → case f { No_factor → if b { qed } else { 
+          use times_law p q t x.left x.right s l {}; qed } | Times[_] → ✂ | Over[_] → ✂ }
+      Quotient[x] → case f { No_factor → if b { ✂ } else { 
           let m = write Signs x.right l; use write_law x.left Products p q t f b s (Slash :: m) {} {};
           use ends_weaker Products Signs l {} {}; use write_law x.right Signs p q t Over[x.left] false s l {} {};
-          use over_law p q t x.left x.right s l {}; qed } | Times[_] → qed | Over[_] → qed }
+          use over_law p q t x.left x.right s l {}; qed } | Times[_] → ✂ | Over[_] → ✂ }
     } };
   let m = level_of e;
   if lower m n {
