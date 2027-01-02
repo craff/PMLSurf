@@ -1,0 +1,2 @@
+# Many small pieces.
+surface s = sin(20 * x) * sin(20 * y) * sin(20 * z) - 0.1 * (x^2 + y^2 + z^2 - 1);

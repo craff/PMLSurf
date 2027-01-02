@@ -1,0 +1,12 @@
+# A cube of waves, and a small sphere inside.
+let q(x, y, z) = x^3 - y^2 + x * z;
+let a = 0.917;
+let u = (x^2 - a)^2; let v = (y^2 - a)^2; let w = (z^2 - a)^2;
+let k1 = 5 * cos(time / sqrt(11)); let k2 = 5 * cos(time / sqrt(13)); let k3 = 5 * cos(time / sqrt(17));
+let p = 1 - x^8 - y^8 - z^8 - 2 * (u * v + v * w + w * u) * (cos(k1 * q(x, y, z)) + cos(k2 * q(y, z, x)) + cos(k3 * q(z, x, y)));
+let f = 20 / acos(-1);
+surface cube = p, bound = x^2 + y^2 + z^2 - 5, color = (0.3, 0.3, 0.9), back = (0.3, 0.3, 0.9);
+curve cx = sin(f * x), on = cube, color = (1, 1, 0);
+curve cy = sin(f * y), on = cube, color = (1, 1, 0);
+curve cz = sin(f * z), on = cube, color = (1, 1, 0);
+surface ball = x^4 + y^4 + z^4 - 1 / 625, color = (0.3, 0.3, 0.9), opacity = 0.35;

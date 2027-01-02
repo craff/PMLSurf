@@ -42,7 +42,7 @@ same meaning (`text_law`), and a file that is opened and written again does not 
 - `tests/scene.pml`: the scenes drawn by the card, in files.
 
 **Next**: see [DESIGN.md](DESIGN.md). A surface that the function only touches, such as `(x^2 + y^2 + z^2 - 1)^2`, is not seen.
-The functions such as `sin` are for the numbers and the time, not for `x`, `y` and `z`.
+The other scenes of `scenes/` come from CamlSurf. The ones that change by steps (`sleep`, `remove`) only show the last one.
 
 - `master`: what is reviewed.
 - `latest`: everything. It needs the branch `latest` of PML.

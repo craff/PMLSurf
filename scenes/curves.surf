@@ -1,0 +1,6 @@
+# Many curves on a hyperboloid.
+let f = 20 / 3.1415927;
+surface c = x^2 + y^2 - z^2 - 1;
+curve cx = sin(f * x), on = c;
+curve cy = sin(f * y), on = c;
+curve cz = sin(f * z), on = c;

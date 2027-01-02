@@ -62,7 +62,7 @@ and the picture of the proof that it is a conic (the two distances along the con
 
 ## The order
 
-1. ~~The roots~~, then functions such as `sin` and `sqrt`.
+1. ~~The roots~~, ~~then functions such as `sin` and `sqrt`~~.
 2. The picture drawn by the graphics card.
 3. The declarations with the proof of the expressions, files, several surfaces, colors.
 4. The interface: the list of the objects, and a panel for the one that is chosen.

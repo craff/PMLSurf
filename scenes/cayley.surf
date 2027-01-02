@@ -1,0 +1,9 @@
+# The cubic of Cayley, with a parameter, and the nine lines that it has.
+let k = 3 * cos(time / 11);
+let p = (x + y + z - 1) * (x * y + y * z + z * x) - k * x * y * z;
+surface cayley = p, bound = x^2 + y^2 + z^2 - 5;
+curve l1 = x, on = cayley, color = (0.2, 0.2, 1);
+curve l2 = y, on = cayley, color = (0.2, 0.2, 1);
+curve l3 = z, on = cayley, color = (0.2, 0.2, 1);
+curve l456 = x + y + z - 1, on = cayley, color = (0.2, 0.2, 1);
+curve l789 = x + y + z - 1 / (1 - k), on = cayley, color = (0.2, 1, 0.2);

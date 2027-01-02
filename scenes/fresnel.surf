@@ -1,0 +1,10 @@
+# The wave surface of Fresnel, where 0 < a < c < b, which gives 4 nodes.
+let a = (1 + cos(time / sqrt(11))) / 6;
+let b = (5 + cos(time / sqrt(13))) / 6;
+let c = (3 + cos(time / sqrt(17))) / 6;
+let r = x^2 + y^2 + z^2;
+let p = a^2 * x^2 * (r^2 - b^2) * (r^2 - c^2) + b^2 * y^2 * (r^2 - c^2) * (r^2 - a^2) + c^2 * z^2 * (r^2 - a^2) * (r^2 - b^2);
+surface s = p, bound = 0 - z - 0.2;
+curve c1 = cos(25 * x), on = s;
+curve c2 = cos(25 * y), on = s;
+curve c3 = cos(25 * z), on = s;

@@ -1,0 +1,10 @@
+# A cubic surface that cuts a cone along two curves.
+let p0 = 0 - z - 1;
+let a = 0.27; let b = 0.002; let c = 0.0001;
+let p1 = p0 + a * (x + 0.8);
+let p2 = p0 - a * (x + 0.8);
+let p3 = x - 2 * z - 1.5;
+let cubic = (p1 * p2 + b) * p3 - c;
+surface cone = x^2 + y^2 - z^2;
+curve cc = cubic, on = cone, color = (0, 0, 0);
+surface cubic1 = cubic, bound = x^2 + y^2 - 6, color = (0.2, 0.2, 0.9), opacity = 0.35;

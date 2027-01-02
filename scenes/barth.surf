@@ -1,0 +1,6 @@
+# The sextic of Barth, with a parameter.
+let phi = (1 + sqrt(5)) / 2;
+let t = cos(time / 11) * phi;
+let a = cos(time / 13) * (1 + 2 * phi);
+let p = 4 * (t^2 * x^2 - y^2) * (t^2 * y^2 - z^2) * (t^2 * z^2 - x^2) - a * (x^2 + y^2 + z^2 - 1)^2;
+surface barth = p, bound = x^2 + y^2 + z^2 - 5;

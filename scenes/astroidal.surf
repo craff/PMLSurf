@@ -1,0 +1,3 @@
+# The astroidal surface, with cubic roots.
+let cr(t) = exp(log(t) / 3);
+surface s = cr(x^2) + cr(y^2) + cr(z^2) - 1.3;

@@ -1,0 +1,4 @@
+# The dome of Bohemia.
+let a = cos(time / 10);
+let b = sin(time / 10);
+surface s = 4 * (x^2 - a^2) * (z^2 - b^2) - (x^2 + y^2 + z^2 - a^2 - b^2)^2;

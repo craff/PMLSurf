@@ -1,0 +1,2 @@
+# The umbrella of Whitney. The unit of the picture is 4 / 3.
+surface s = 0 - 4 / 3 * x^2 * y - z^2;

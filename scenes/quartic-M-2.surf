@@ -1,0 +1,10 @@
+# A quartic with 10 compact parts, near the 4 faces of a tetrahedron and a sphere.
+let pi = acos(-1);
+let angle = pi - 109.47122063449069 * pi / 180;
+let cz = cos(angle); let cy = sin(angle);
+let q0(x, y, z) = (z - 1) * (cz * z - cy * y + 1)
+  * (sin(2 * pi / 3) * cy * x - cos(2 * pi / 3) * cy * y + cz * z + 1)
+  * (sin(4 * pi / 3) * cy * x - cos(4 * pi / 3) * cy * y + cz * z + 1);
+let s1 = x^2 + y^2 + z^2 - 4;
+surface q1 = q0(x, y, z) + 0.5 * s1^2 + 0.05, color = (0.6, 0.6, 0.2);
+surface sphere = s1, color = (0.5, 0.5, 0.9), opacity = 0.33;

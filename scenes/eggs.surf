@@ -1,0 +1,2 @@
+# A box of eggs. The unit of the picture is 5.
+surface s = sin(5 * x) + sin(5 * z) - 5 * y;
