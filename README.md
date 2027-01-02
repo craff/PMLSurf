@@ -11,10 +11,16 @@ It is also the first program of the graphical toolkit of PML, which is in the li
 axes, with definitions and `time`. The declarations are in a list, and the one that is chosen is changed in a field: its color and its size have sliders. Another page has the whole text, with colors. The scene can be read and written.
 The view is the one of an eye, with an angle of 45 degrees. The sizes of the points, of the segments and of the curves are in pixels: they do not depend on the distance. The card draws the picture, with OpenGL.
 
+With PML installed (`make bin lib` and `sudo make install` in the branch `latest` of PML):
+
 ```
-export PML_PATH=/path/to/pml        # the directory that contains lib
-pml -c surf/main.pml -o pmlsurf && SCENE=scenes/dandelin.surf ./pmlsurf
+make                                # pmlsurf
+./pmlsurf scenes/dandelin.surf
+./pmlsurf --help                    # the size of the window, the time, its speed…
 ```
+
+F12 shows what draws (X11 or Wayland, the card) and the number of pictures per second. Without installing PML:
+`make PML=../pml/_build/default/src/pml.exe PML_PATH=../pml`.
 
 ```
 let q(u, v, w) = u^2 + v^2 - w^2;

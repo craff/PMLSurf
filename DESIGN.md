@@ -67,3 +67,15 @@ and the picture of the proof that it is a conic (the two distances along the con
 3. The declarations with the proof of the expressions, files, several surfaces, colors.
 4. The interface: the list of the objects, and a panel for the one that is chosen.
 5. Curves on surfaces, transparency and `time`, then points, axes and legends: Dandelin.
+
+## The picture
+
+One shader has all the surfaces, as in CamlSurf. For each point, every surface gives its first zero, which is only searched in front of the best one of
+the surfaces before. Only the surface that is seen receives light, and the search goes on behind it only if it is transparent. The shader
+changes only when the scene changes: the view, the time, the colors and all the coefficients are variables.
+
+The picture is cut in squares: behind a transparent object, and with 4 points for each pixel (only where the colors change), a square
+is drawn only if there is something to see.
+
+**Next**, proposed by the author: with many small objects, a quadtree. Each square would know which objects can be there, from the box of each object, and
+the shader would only search these ones.

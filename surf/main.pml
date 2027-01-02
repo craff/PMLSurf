@@ -180,7 +180,7 @@ val mistakes_of : state ⇒ str = fun s {
 // The parts of the window: the type of each one says what it remembers.
 val picture_part : state ⇒ control⟨both⟨grip,{}⟩,message⟩ = fun s {
   labelled (fun t (b:box) clip { draw_labels t (view_for s b.width b.height) s.time b clip s.scene.labels })
-    (trackball turn_message stop (canvas_for { grain = 4u64, smooth = s.smooth } 300u64 240u64 (fun w h { objects_of (view_for s w h) s.time s.scene.brushes }))) }
+    (trackball turn_message stop (canvas_for { grain = 4u64, smooth = s.smooth } 300u64 240u64 (fun w h { objects_of (view_for s w h) s.time s.scene.brush }))) }
 type three_buttons = both⟨held,both⟨held,held⟩⟩
 val three_of : control⟨held,message⟩ ⇒ control⟨held,message⟩ ⇒ control⟨held,message⟩ ⇒ control⟨three_buttons,message⟩ = fun a b c { beside a (beside b c) }
 type time_state = both⟨three_buttons,both⟨gripped,three_buttons⟩⟩

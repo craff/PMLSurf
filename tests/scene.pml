@@ -29,7 +29,7 @@ val rec print_mistakes : list⟨mistake⟩ → {} = fun l {
 val draw_scene_file : card ⇒ str ⇒ str ⇒ float64 ⇒ fails⟨io_error⟩ →ꜝ {} = fun c name out time fail {
   let t = read_file name fail; let d = open_text (to_chars t); let s = scene_of d;
   if str_equal (of_chars (text_of d)) t { {} } else { print "WRONG text\n" };
-  print_mistakes s.mistakes; let l : scene⟨{}⟩ = objects_of eye time s.brushes;
+  print_mistakes s.mistakes; let l : scene⟨{}⟩ = objects_of eye time s.brush;
   let r = card_scene c true l 480u64 480u64; if r.good { print "ok " } else { print "WRONG "; print_str (card_message c) };
   print_str name; print "\n"; write_file out (ppm r.picture) fail }
 val main : {} =

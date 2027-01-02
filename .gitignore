@@ -1,3 +1,6 @@
 *.pmi
 *.mem
 *.ll
+pmlsurf
+scene_test
+*.ppm
