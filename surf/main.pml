@@ -21,6 +21,7 @@ include lib.event
 include lib.drawing
 include lib.control
 include lib.scroll
+include lib.rows
 include lib.field
 include lib.dialog
 include lib.edit
@@ -191,13 +192,13 @@ val time_part : state ⇒ control⟨time_state,message⟩ = fun s {
   beside (three_of (small_button (if s.paused { "Play" } else { "Pause" }) Pause) (small_button "Slower" Slower) (small_button "Faster" Faster))
     (beside (slider 628u64 (f64_to_u64 (s.time *ᶠ 100f64)) go_message) size) }
 // Two pages: the declarations, one of which is changed, or the whole text. [file_law] says that this text is the one that the user writes.
-type text_state = both⟨{},both⟨both⟨both⟨both⟨rail,{}⟩,writing⟩,editing⟩,{}⟩⟩
+type text_state = both⟨{},both⟨both⟨both⟨both⟨rail,listing⟩,writing⟩,editing⟩,{}⟩⟩
 val page_message : uint64 ⇒ message = fun n { Page[n] }
 val write_all : str ⇒ message = fun t { Write_all[t] }
 val scene_colors : str ⇒ list⟨span⟩ =
   colors_of { comment = "#", keywords = "let" :: "surface" :: "curve" :: "point" :: "segment" :: "axes" :: "time" :: [] }
-val close one_by_one : state ⇒ control⟨both⟨both⟨rail,{}⟩,writing⟩,message⟩ = fun s {
-  above (scrollable 110u64 (list_box (map line_of_item s.items) s.chosen choose_message)) (field 60u64 (line_of_item (nth_item s.items s.chosen)) write_message) }
+val close one_by_one : state ⇒ control⟨both⟨both⟨rail,listing⟩,writing⟩,message⟩ = fun s {
+  above (scrolled_rows 110u64 (list_box (map line_of_item s.items) s.chosen choose_message)) (field 60u64 (line_of_item (nth_item s.items s.chosen)) write_message) }
 val close whole_text : state ⇒ control⟨editing,message⟩ = fun s { editor 7u64 scene_colors (of_chars (text_of s.items)) write_all }
 val text_part : state ⇒ control⟨text_state,message⟩ = fun s {
   above (tab_bar ("Declarations" :: "Text" :: []) s.page page_message) (above (either (s.page =? 0u64) (one_by_one s) (whole_text s)) (label (mistakes_of s))) }
